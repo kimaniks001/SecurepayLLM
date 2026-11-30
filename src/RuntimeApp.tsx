@@ -4,7 +4,7 @@ import { createPreviewAgentGateway } from './features/living-workspace/previewAg
 import { Phase1LivingWorkspacePreview } from './features/living-workspace/Phase1LivingWorkspacePreview';
 import { HumanJourneysExperience } from './features/living-workspace/HumanJourneysExperience';
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
-import { storeAgreementEntry, storeEntryView, storeKs001EntryMessage, hasWorkspaceMoneyReturn, clearWorkspaceMoneyReturn } from './features/experience/entryIntent';
+import { storeAgreementEntry, storeEntryView, storeKs001EntryMessage, hasWorkspaceMoneyReturn, clearWorkspaceMoneyReturn, clearPrivateWorkspaceEntries } from './features/experience/entryIntent';
 import { AgentExperience } from './features/agent/AgentExperience';
 import { ActivationExperience } from './features/activation/ActivationExperience';
 import { MoneyExperience } from './features/money/MoneyExperience';
@@ -29,6 +29,17 @@ import { runtimeMode } from './config/securepay';
 import type { AppView } from './types';
 
 const session = createSessionStore();
+let workspaceSessionEpoch = 0;
+let previousWorkspaceSession = session.getSnapshot();
+session.subscribe(() => {
+  const next = session.getSnapshot();
+  if (next === previousWorkspaceSession) return;
+  // This session store does not distinguish refresh from replacement. A changed
+  // signed-in snapshot must never inherit the previous private Workspace render.
+  if (previousWorkspaceSession.status === 'signed-in') clearPrivateWorkspaceEntries();
+  previousWorkspaceSession = next;
+  workspaceSessionEpoch++;
+});
 let api: ReturnType<typeof createSecurePayApi> | undefined;
 try { api = createSecurePayApi(import.meta.env.VITE_SECUREPAY_API_BASE_URL, session.getAccessToken); } catch { /* Missing configuration fails closed. */ }
 // The CORS-safe relay exists only on Vercel preview hosts and only for Work's opt-in smoke test.
@@ -414,6 +425,7 @@ export default function RuntimeApp() {
       /^#\/preview\/living-workspace\/human-journeys\/?$/.test(window.location.hash))
     return <HumanJourneysExperience />;
   if (phase1Preview) return <Phase1LivingWorkspacePreview
+    key={workspaceSessionEpoch}
     gateway={onPreviewHost ? previewAgentGateway : agentGateway}
     workspaceGateways={onPreviewHost ? previewWorkspaceGateways : liveWorkspaceGateways}
     storeIntegration={api && storeGateway && businessGateway && marketNetworkGateway
