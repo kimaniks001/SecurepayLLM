@@ -83,7 +83,7 @@ export function StoreHome({ onOpenOffer, onOpenStore, onManageStore, onCreateOff
         <section id="store-search" aria-label="Shop for goods and services" className="mb-3 scroll-mt-8 rounded-2xl border border-cream-200 bg-white px-3 py-3 sm:px-4">
           <div className="mb-3 flex items-center justify-between gap-3">
             <h2 className="font-display text-base text-forest-900">What would you like to find today?</h2>
-            <span className="hidden text-[0.68rem] text-sand-500 sm:inline">Goods · Services · Capacity</span>
+            <span className="hidden text-[0.68rem] text-sand-700 sm:inline">Goods · Services · Capacity</span>
           </div>
           <label className="relative block">
             <span className="sr-only">Search Digital Stores</span>

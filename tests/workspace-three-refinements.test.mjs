@@ -51,7 +51,7 @@ test('Chat, Summary and Tools use one canonical conversation, with no accepted-t
  assert.doesNotMatch(shell,/setFormationState|acceptAgreement\(/);
 });
 test('area welcomes live inside the existing conversation and yield to real work',()=>{
- assert.match(live,/state\.turns\.length===0 && !state\.conversationId && !draft\.trim\(\) && <WorkspaceWelcome area="work"/);
+ assert.match(live,/state\.turns\.length===0 && !state\.conversationId && !draft\.trim\(\) && !navigationLocked && <WorkspaceWelcome area="work"/);
  assert.match(shell,/<WorkspaceWelcome area=\{mode\}/);
  // Work stays the first starter; the three other areas inherit the one
  // owner-approved purpose model instead of duplicating explanatory wording.

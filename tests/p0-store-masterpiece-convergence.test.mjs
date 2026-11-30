@@ -126,7 +126,7 @@ test('P0: public Store links and direct branded shops remain separate from priva
   assert.match(runtime, /status === 'signed-in'/);
   assert.match(runtime, /onPreviewHost/);
   assert.match(runtime, /identityStagingReady/);
-  assert.match(runtime, /storeIntegration=\{api/);
+  assert.match(runtime, /storeIntegration=\{!onPreviewHost \|\| identityStagingReady \? workspace\.storeIntegration : undefined\}/);
   assert.match(runtime, /<AgentExperience/);
   assert.match(store, /parseDigitalStoreAddressRoute/);
   assert.match(store, /publicDigitalAddress\(slug\)/);

@@ -90,10 +90,12 @@ test('Vision store option reads authoritative detailed offer and cannot claim bo
 test('reviewed drafts appear in the actual Living KS001 composer, and only send on human submission',()=>{
  const live=readFileSync('src/features/living-workspace/LiveKs001Session.tsx','utf8');
  const work=readFileSync('src/features/living-workspace/Phase1LivingWorkspacePreview.tsx','utf8');
- assert.match(live,/setDraft\(readDraft\(state\.conversationId/);
+ assert.match(live,/const restored=readDraft\(state\.conversationId\?\?undefined\);\s*setDraft\(restored\)/);
  assert.match(live,/writeDraft\(state\.conversationId/);
  assert.match(live,/draftRevision/);
- assert.match(live,/onSubmit=\{e=>/);
+ assert.match(live,/onSubmit=\{e=>\{\s*e\.preventDefault\(\);const next=draft\.trim\(\)/);
+ assert.match(live,/controller\.send\(next\)/);
+ assert.doesNotMatch(live.slice(live.indexOf('const restored='),live.indexOf('const [mini,')),/\.send\(/);
  assert.match(work,/setDraftRevision\(value=>value\+1\)/);
  assert.match(work,/draftRevision=\{draftRevision\}/);
 });

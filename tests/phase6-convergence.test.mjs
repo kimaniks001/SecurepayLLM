@@ -138,7 +138,11 @@ test('F. No Store/Offer file calls Agreement join/confirmVersion authority -- Of
   const forbidden = /\.join\(|\.confirmVersion\(/;
   for (const file of ['src/features/store/StoreExperience.tsx', 'src/features/store/controller.ts', 'src/features/store/route.ts']) {
     const contents = await readFile(file, 'utf8');
-    assert.doesNotMatch(contents, forbidden, `${file} must never call Agreement join/confirm authority`);
+    // The known list of display labels uses Array.join. Keep every other join
+    // invocation forbidden, with confirmVersion forbidden even in this file.
+    const displayLabels = "serviceTypes.map(type => type === 'SHORTSTAYS' ? 'ShortStays' : type === 'MY_RIDE' ? 'My Ride' : 'Storage').join(', ')";
+    const authorityCode = file.endsWith('/StoreExperience.tsx') ? contents.replace(displayLabels, '') : contents;
+    assert.doesNotMatch(authorityCode, forbidden, `${file} must never call Agreement join/confirm authority`);
   }
 });
 

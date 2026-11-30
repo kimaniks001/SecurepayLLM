@@ -21,7 +21,7 @@ test('one human-facing board and one live authoritative conversation',()=>{
   assert.match(shell,/createAgentController\(gateway/);
   assert.match(shell,/createFormationController\(gateway\)/);
   assert.match(shell,/LiveKs001Session controller=\{liveController/);
-  assert.match(shell,/mode==='work' && uiOnlyPreview \? <PreviewWorkBoard/);
+  assert.match(shell,/mode==='work' && uiOnlyPreview && !shoppingContext \? <PreviewWorkBoard/);
   assert.match(shell,/onCorrectFact=\{async/);
   assert.match(shell,/latest\.data\.version!==expectedVersion/);
   assert.match(preview,/SecurePay Check/);

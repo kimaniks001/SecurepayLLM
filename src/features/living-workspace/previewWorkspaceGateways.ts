@@ -1,4 +1,4 @@
-import { createHttpClient, type AccessTokenProvider } from '../../api/securepay/http';
+import { createHttpClient, type AccessTokenProvider, type SessionScopeProvider } from '../../api/securepay/http';
 import { createAuthGateway } from '../../api/securepay/auth';
 import { createAgentGateway } from '../../api/securepay/agent';
 import { createVisionDreamGateway } from '../../api/securepay/visiondreams';
@@ -19,7 +19,7 @@ export type StagingEvidenceGateway = Pick<AgreementGateway,
   'submitVerifiedMediaEvidence' | 'readVerifiedMedia'>;
 
 export function createStagingEvidenceGateway(
-  baseUrl: string, getAccessToken: AccessTokenProvider,
+  baseUrl: string, getAccessToken: AccessTokenProvider, getSessionScope?: SessionScopeProvider,
 ): StagingEvidenceGateway | null {
   const origin = requireApprovedPreviewApiOrigin(baseUrl);
   if (origin === 'https://securepay.ke') return null;
@@ -41,7 +41,7 @@ export function createStagingEvidenceGateway(
     if (!allowed) return Promise.reject(new Error('Private media request is outside isolated staging'));
     return fetch(url.href, { ...init, credentials: 'omit', cache: 'no-store', redirect: 'error' });
   };
-  const candidate = createAgreementGateway(createHttpClient(origin, getAccessToken, stagingFetch));
+  const candidate = createAgreementGateway(createHttpClient(origin, getAccessToken, stagingFetch, undefined, getSessionScope));
   return {
     obligations: candidate.obligations,
     obligationEvidence: candidate.obligationEvidence,
@@ -56,9 +56,9 @@ export function createStagingEvidenceGateway(
  * One preview-only transport for existing SecurePay authorities.
  * Not a second database, token store, membership grant, or generic API proxy.
  */
-export function createPreviewWorkspaceGateways(baseUrl: string, getAccessToken: AccessTokenProvider) {
+export function createPreviewWorkspaceGateways(baseUrl: string, getAccessToken: AccessTokenProvider, getSessionScope?: SessionScopeProvider) {
   const approvedOrigin = requireApprovedPreviewApiOrigin(baseUrl);
-  const media = createStagingEvidenceGateway(baseUrl, getAccessToken);
+  const media = createStagingEvidenceGateway(baseUrl, getAccessToken, getSessionScope);
   const previewFetch: typeof fetch = (input, init) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
     if (url.origin !== approvedOrigin || !url.pathname.startsWith('/api/')) {
@@ -68,7 +68,7 @@ export function createPreviewWorkspaceGateways(baseUrl: string, getAccessToken: 
       ...init, credentials:'same-origin',
     });
   };
-  const http = createHttpClient(baseUrl,getAccessToken,previewFetch);
+  const http = createHttpClient(baseUrl,getAccessToken,previewFetch,undefined,getSessionScope);
   return {
     auth: createAuthGateway(http),
     agent: createAgentGateway(http),

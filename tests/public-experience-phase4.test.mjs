@@ -453,7 +453,9 @@ test('AgentExperience wires the generic signup through the ONE Sign in route; Jo
   const agent = await readFile('src/features/agent/AgentExperience.tsx', 'utf8');
   assert.match(agent, /onGetKsNumber=\{\(\) => \{ signInRoute\.toSignUp\(\); \}\}/);
   assert.match(agent, /if \(signInRoute\.signingUp && !signedIn\)[\s\S]*?<SignUpExperience[\s\S]*?onSignIn=\{\(\) => \{ signInRoute\.toSignIn\(\); \}\}\s*onCancel=\{\(\) => \{ signInRoute\.toSignIn\(\); \}\}/);
-  assert.match(agent, /if \(!signedIn \|\| !\(signInRoute\.active \|\| signInRoute\.signingUp\)\) return;\s*const intent = signInRoute\.close\(\);\s*if \(intent\) navigateTo\(intent\);/);
+  assert.match(agent, /if \(!signedIn \|\| !\(signInRoute\.active \|\| signInRoute\.signingUp\)\) return;\s*const intent = signInRoute\.close\(\);[\s\S]*?if \(hasFirstStoreOffer\(\)\) \{ navigateTo\('store'\); return; \}\s*if \(intent\) navigateTo\(intent\);/);
+  assert.match(agent,/if \(issuedKsNumber\) return;[\s\S]*?const intent = signInRoute\.close\(\);/);
+  assert.match(agent,/onContinue=\{\(\)=>\{const intent=leaveIssuance\(\);if\(intent\)navigateTo\(intent\);\}\}/);
   assert.doesNotMatch(agent, /SIGN_UP_HASH|useSignUpRoute|signUpRoute/);
   const route = await readFile('src/features/join/route.ts', 'utf8');
   assert.doesNotMatch(route, /useSignUpRoute/);
@@ -608,7 +610,13 @@ test('AgentExperience: canonical Home stays outside Workspace and Agreement entr
   assert.match(agent, /initialAgreementId=\{workspaceAgreementId\}\s*initialView=\{workspaceEntry\}/);
   assert.ok((agent.match(/setWorkspaceAgreementId\(agreementId\);\s*setWorkspaceEntry\('hub'\);\s*setWorkspace\(true\);/g) ?? []).length >= 1,
     'specific Agreement openings still carry the exact Agreement id into the workspace');
-  assert.match(agent, /if \(view === 'store'\) \{ setWorkspace\(false\);/);
+  const store = agent.slice(agent.indexOf("if (view === 'store')"), agent.indexOf("if (view === 'community')"));
+  assert.match(store,/if \(signedIn\)/);
+  assert.match(store,/await gateway\.saveBuild\(existing\.conversationId\)/);
+  assert.match(store,/saved\.conversationId!==existing\.conversationId/);
+  assert.match(store,/storeLivingWorkspaceEntry\(existing\.conversationId\)/);
+  assert.match(store,/window\.location\.hash='#\/store'/);
+  assert.match(store,/setWorkspace\(false\); setStoreReturnContext\(null\); setWorkspaceAgreementId\(null\);/);
   assert.match(agent, /if \(view === 'community'\) \{ setWorkspace\(false\);/);
   assert.doesNotMatch(agent, /setTimeout\([^)]*goHub|querySelector\([^)]*Agreements/);
 });

@@ -11,7 +11,9 @@ import { ArrowLeft, ArrowRight, CalendarDays, Check, ClipboardList, FileText, Ha
  */
 type DemoOffer={id:string;name:string;kind:'PRODUCT'|'SERVICE'|'CAPACITY';price:string;image:string;description:string;availability:string};
 type DemoStore={id:string;name:string;trade:string;place:string;cover:string;offers:DemoOffer[];jobs:{title:string;image:string}[]};
-const photo=(id:string,width=800)=>'https://images.unsplash.com/'+id+'?auto=format&fit=crop&w='+width+'&q=80';
+// Offline review keeps the approved catalogue structure and its existing missing-image state.
+const photo=(id:string,width=800)=>import.meta.env.VITE_SECUREPAY_OFFLINE_PACKAGE === 'true'
+  ? '' : 'https://images.unsplash.com/'+id+'?auto=format&fit=crop&w='+width+'&q=80';
 const samples:DemoStore[]=[
  {id:'interiors',name:'Jenga Interiors',trade:'Tiling & renovations',place:'Nairobi',cover:photo('photo-1600607687920-4e2a09cf159d'),offers:[
   {id:'tiling',name:'Bathroom tiling labour',kind:'SERVICE',price:'From KES 35,000',image:photo('photo-1600566753190-17f0baa2a6c3'),description:'Walls and floors. Materials and exact measurements quoted separately.',availability:'Taking enquiries'},

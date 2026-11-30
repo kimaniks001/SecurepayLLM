@@ -1,9 +1,12 @@
+import { clearMoneyRailPreference } from './features/money/handoff';
+import { clearComposerDrafts } from './features/conversation/drafts';
+import { conversationAccess } from './api/securepay/agent/continuity';
 import { isOwnerTestingOrigin, isOwnerTestingWorkspaceEntry } from './features/experience/ownerTestingOrigin';
 import { createPreviewWorkspaceGateways } from './features/living-workspace/previewWorkspaceGateways';
 import { createPreviewAgentGateway } from './features/living-workspace/previewAgentGateway';
 import { Phase1LivingWorkspacePreview } from './features/living-workspace/Phase1LivingWorkspacePreview';
 import { HumanJourneysExperience } from './features/living-workspace/HumanJourneysExperience';
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { storeAgreementEntry, storeEntryView, storeKs001EntryMessage, hasWorkspaceMoneyReturn, clearWorkspaceMoneyReturn, clearPrivateWorkspaceEntries } from './features/experience/entryIntent';
 import { AgentExperience } from './features/agent/AgentExperience';
 import { ActivationExperience } from './features/activation/ActivationExperience';
@@ -21,7 +24,7 @@ import { SharedShortLinkResolver } from './features/store/SharedShortLinkResolve
 import { TrustProjectWelcome } from './features/trust/TrustProjectWelcome';
 import { parseTrustProjectDoor, type TrustProjectDoorRoute } from './features/trust/route';
 import { createSecurePayApi } from './api/securepay';
-import { createSessionStore, withSessionRefresh } from './api/securepay/session';
+import { bindSessionScope, createSessionStore, withSessionRefresh } from './api/securepay/session';
 import { MONEY_AUTHENTICATED_METHODS } from './api/securepay/money-refresh';
 import { REVIEW_AUTHENTICATED_METHODS } from './api/securepay/agreement-review/refresh';
 import { AUTHENTICATED_AGREEMENT_METHODS } from './api/securepay/agreements/refresh';
@@ -30,46 +33,42 @@ import type { AppView } from './types';
 
 const session = createSessionStore();
 let workspaceSessionEpoch = 0;
-let previousWorkspaceSession = session.getSnapshot();
+let observedScope = session.getScope();
+let hadPrivateSession = false;
 session.subscribe(() => {
-  const next = session.getSnapshot();
-  if (next === previousWorkspaceSession) return;
-  // This session store does not distinguish refresh from replacement. A changed
-  // signed-in snapshot must never inherit the previous private Workspace render.
-  if (previousWorkspaceSession.status === 'signed-in') clearPrivateWorkspaceEntries();
-  previousWorkspaceSession = next;
+  const next = session.getScope();
+  if (next === observedScope) return;
+  if (hadPrivateSession) {
+    clearPrivateWorkspaceEntries();
+    clearComposerDrafts();
+    clearMoneyRailPreference();
+    conversationAccess.forget();
+  }
+  hadPrivateSession = session.getSnapshot().status === 'signed-in';
+  observedScope = next;
   workspaceSessionEpoch++;
 });
 let api: ReturnType<typeof createSecurePayApi> | undefined;
-try { api = createSecurePayApi(import.meta.env.VITE_SECUREPAY_API_BASE_URL, session.getAccessToken); } catch { /* Missing configuration fails closed. */ }
-// The CORS-safe relay exists only on Vercel preview hosts and only for Work's opt-in smoke test.
-let previewAgentGateway: ReturnType<typeof createPreviewAgentGateway> | undefined;
-if (api && typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app')) {
-  try { previewAgentGateway = createPreviewAgentGateway(api.baseUrl, session.getAccessToken); }
-  catch { /* An unsupported API origin never falls back to a cross-origin unsafe fetch. */ }
-}
-// Structural workspace: existing SecurePay auth, saved builds, Dreams, Circles and Community
-// are reached through a narrow preview relay. No second identity store or permanent API proxy.
-let previewWorkspaceGateways: ReturnType<typeof createPreviewWorkspaceGateways> | undefined;
-if (api && typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app')) {
-  try { previewWorkspaceGateways = createPreviewWorkspaceGateways(api.baseUrl, session.getAccessToken); }
-  catch { /* Fail closed if the approved upstream cannot be resolved. */ }
-}
-const agentGateway = api ? withSessionRefresh(api.agent, ['adoptHandoff', 'reviewHandoff', 'continueHandoff', 'useCurrentSource', 'bindStoreEnquiryContext', 'readStoreEnquiryContext', 'agreementWorkspaceView', 'createAccessGrant', 'switchAccessGrant'], session, api.auth) : undefined;
+try { api = createSecurePayApi(import.meta.env.VITE_SECUREPAY_API_BASE_URL, session.getAccessToken, undefined, session.getScope); } catch { /* Missing configuration fails closed. */ }
+const agentRefreshMethods = ['adoptHandoff', 'reviewHandoff', 'continueHandoff', 'useCurrentSource', 'bindStoreEnquiryContext', 'readStoreEnquiryContext', 'agreementWorkspaceView', 'createAccessGrant', 'switchAccessGrant'] as const;
+const agentGateway = api ? withSessionRefresh(api.agent, agentRefreshMethods, session, api.auth) : undefined;
 const agreementGateway = api ? withSessionRefresh(api.agreements, AUTHENTICATED_AGREEMENT_METHODS, session, api.auth) : undefined;
 const moneyGateway = api ? withSessionRefresh(api.money, MONEY_AUTHENTICATED_METHODS.money, session, api.auth) : undefined;
 const moneySnapshotGateway = api ? withSessionRefresh(api.moneySnapshot, MONEY_AUTHENTICATED_METHODS.moneySnapshot, session, api.auth) : undefined;
-const storeGateway = api ? withSessionRefresh(api.store, ['myProfile', 'updateMyProfile', 'myOffers', 'createOffer', 'updateOffer', 'confirmAvailability', 'myDigitalAddress', 'saveMyDigitalAddress', 'businessDigitalAddress', 'saveBusinessDigitalAddress', 'updateBusinessProfile',
+const storeRefreshMethods = ['myProfile', 'updateMyProfile', 'myOffers', 'createOffer', 'updateOffer', 'confirmAvailability', 'myDigitalAddress', 'saveMyDigitalAddress', 'businessDigitalAddress', 'saveBusinessDigitalAddress', 'updateBusinessProfile',
   'myFavourites', 'saveFavourite', 'removeFavourite', 'createStoreEnquiry',
   'myCustomerEnquiries', 'myStoreEnquiries', 'businessStoreEnquiries',
   'respondStoreEnquiry', 'respondBusinessStoreEnquiry', 'savedWorkForEnquiry',
-  'personalEnquiryDraft', 'savePersonalEnquiryDraft', 'businessEnquiryDraft', 'saveBusinessEnquiryDraft'], session, api.auth) : undefined;
-const fulfilmentNeedsGateway = api ? withSessionRefresh(api.fulfilmentNeeds, ['fromVision', 'fromAgreementObligation', 'get', 'matches', 'routes', 'miniAgreementReview', 'shareToCommunity'], session, api.auth) : undefined;
+  'personalEnquiryDraft', 'savePersonalEnquiryDraft', 'businessEnquiryDraft', 'saveBusinessEnquiryDraft'] as const;
+const storeGateway = api ? withSessionRefresh(api.store, storeRefreshMethods, session, api.auth) : undefined;
+const fulfilmentNeedsRefreshMethods = ['fromVision', 'fromAgreementObligation', 'get', 'matches', 'routes', 'miniAgreementReview', 'shareToCommunity'] as const;
+const fulfilmentNeedsGateway = api ? withSessionRefresh(api.fulfilmentNeeds, fulfilmentNeedsRefreshMethods, session, api.auth) : undefined;
 const circleGateway = api ? withSessionRefresh(api.circle, ['me'], session, api.auth) : undefined;
 const communityGateway = api ? withSessionRefresh(api.community, ['create', 'feed', 'mine', 'get', 'close'], session, api.auth) : undefined;
 const discoveryGateway = api ? withSessionRefresh(api.discovery, ['search'], session, api.auth) : undefined;
 const masterGateway = api ? withSessionRefresh(api.master, ['designateSelf', 'createRequest', 'proposeCost', 'accept', 'decline', 'submitOpinion'], session, api.auth) : undefined;
-const marketNetworkGateway = api ? withSessionRefresh(api.marketNetwork, ['createRequest', 'myRequests', 'cancelRequest', 'candidates', 'selection', 'selectCandidate', 'relationship', 'openRelationship', 'relationshipLifecycle'], session, api.auth) : undefined;
+const marketNetworkRefreshMethods = ['createRequest', 'myRequests', 'cancelRequest', 'candidates', 'selection', 'selectCandidate', 'relationship', 'openRelationship', 'relationshipLifecycle'] as const;
+const marketNetworkGateway = api ? withSessionRefresh(api.marketNetwork, marketNetworkRefreshMethods, session, api.auth) : undefined;
 const referralGateway = api ? withSessionRefresh(api.referral, ['myCode', 'redeem', 'myHistory', 'myLifetimeShare'], session, api.auth) : undefined;
 const subscriptionGateway = api ? withSessionRefresh(api.subscription, ['myStatus', 'selectPlan', 'activationAgreement', 'establishActivationAgreement', 'confirmActivationAgreement', 'prepareCurrentBillingCycle', 'activationFundingStatus', 'prepareVerificationFunding', 'initiateVerificationTransfer', 'prepareReserveFunding', 'establishReviewReserve'], session, api.auth) : undefined;
 const moneyAuthorityGateway = api ? withSessionRefresh(api.moneyAuthority, MONEY_AUTHENTICATED_METHODS.moneyAuthority, session, api.auth) : undefined;
@@ -91,7 +90,8 @@ const visionBoardGateway = api ? withSessionRefresh(api.visionBoard, ['shelves',
 const visionDreamGateway = api ? withSessionRefresh(api.visionDreams, ['create', 'mine', 'get', 'update'], session, api.auth) : undefined;
 const settingsGateway = api ? withSessionRefresh(api.settings, ['get', 'update'], session, api.auth) : undefined;
 const notificationsGateway = api ? withSessionRefresh(api.notifications, ['list', 'get', 'markRead', 'resolve', 'getPreferences', 'updatePreferences'], session, api.auth) : undefined;
-const businessGateway = api ? withSessionRefresh(api.business, ['activate', 'get', 'members', 'inviteMember', 'acceptInvitation', 'removeMember'], session, api.auth) : undefined;
+const businessRefreshMethods = ['activate', 'get', 'members', 'inviteMember', 'acceptInvitation', 'removeMember'] as const;
+const businessGateway = api ? withSessionRefresh(api.business, businessRefreshMethods, session, api.auth) : undefined;
 // Phase 4D (API ADR-0024) -- Organization KS onboarding and representation (reads refresh the session; create reuses one key).
 const organizationGateway = api ? withSessionRefresh(api.organization, ['mine', 'representation'], session, api.auth) : undefined;
 const authorizationGateway = api ? withSessionRefresh(api.authorization, ['authoritySummary', 'initiateRoleAssignment', 'executeRoleAssignment', 'approveProtectedAction', 'rejectProtectedAction', 'createDelegation', 'revokeDelegation'], session, api.auth) : undefined;
@@ -367,22 +367,60 @@ export function isAuthenticatedStoreWorkspaceEntry(hash: string, status: string)
     (/^#\/store\/?$/.test(hash) ||
       /^#\/store\/enquiry\/[0-9a-f-]{36}\/(?:buyer|trader)$/.test(hash));
 }
+function createWorkspaceClients(scope: AbortSignal, onPreviewHost: boolean) {
+  const scopedSession = bindSessionScope(session, scope);
+  if (!api) return { scopedSession };
+  const workspaceApi = createSecurePayApi(api.baseUrl, session.getAccessToken, undefined, scopedSession.getScope);
+  let previewAgentGateway: ReturnType<typeof createPreviewAgentGateway> | undefined;
+  let previewWorkspaceGateways: ReturnType<typeof createPreviewWorkspaceGateways> | undefined;
+  if (onPreviewHost) {
+    try {
+      previewAgentGateway = createPreviewAgentGateway(api.baseUrl, session.getAccessToken, scopedSession.getScope);
+      previewWorkspaceGateways = createPreviewWorkspaceGateways(api.baseUrl, session.getAccessToken, scopedSession.getScope);
+    } catch { /* An unsupported preview origin never falls back to a live gateway. */ }
+  }
+  const auth = workspaceApi.auth;
+  const agentGateway = withSessionRefresh(workspaceApi.agent, agentRefreshMethods, scopedSession, auth);
+  const store = withSessionRefresh(workspaceApi.store, storeRefreshMethods, scopedSession, auth);
+  const liveWorkspaceGateways = onPreviewHost ? undefined : {
+    auth, agent: agentGateway,
+    dreams: withSessionRefresh(workspaceApi.visionDreams, ['create', 'mine', 'get', 'update'], scopedSession, auth),
+    community: withSessionRefresh(workspaceApi.community, ['create', 'feed', 'mine', 'get', 'close'], scopedSession, auth),
+    agreements: withSessionRefresh(workspaceApi.agreements, AUTHENTICATED_AGREEMENT_METHODS, scopedSession, auth),
+    stores: store,
+    financialPartners: withSessionRefresh(workspaceApi.financialPartners, MONEY_AUTHENTICATED_METHODS.financialPartners, scopedSession, auth),
+    moneySnapshot: withSessionRefresh(workspaceApi.moneySnapshot, MONEY_AUTHENTICATED_METHODS.moneySnapshot, scopedSession, auth),
+    media: null,
+  };
+  const storeIntegration = {
+    gateway: store,
+    businessGateway: withSessionRefresh(workspaceApi.business, businessRefreshMethods, scopedSession, auth),
+    marketNetworkGateway: withSessionRefresh(workspaceApi.marketNetwork, marketNetworkRefreshMethods, scopedSession, auth),
+    fulfilmentNeedsGateway: withSessionRefresh(workspaceApi.fulfilmentNeeds, fulfilmentNeedsRefreshMethods, scopedSession, auth),
+    auth, trustedMediaOrigin,
+  };
+  return { scopedSession, agentGateway, previewAgentGateway, previewWorkspaceGateways, liveWorkspaceGateways, storeIntegration };
+}
+
 export default function RuntimeApp() {
   const sessionState = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const ownerTestingReady = typeof window !== 'undefined' && !!api &&
     isOwnerTestingOrigin(api.baseUrl, window.location.origin, import.meta.env.VITE_SECUREPAY_OWNER_TESTING_ORIGIN);
-  const matchingWorkspace = () => typeof window !== 'undefined' &&
+  const matchingWorkspace = useCallback(() => typeof window !== 'undefined' &&
     (/^#\/?preview\/living-workspace(?:\/(?:work|vision|circle|community|store|human-journeys))?\/?$/.test(window.location.hash) ||
       isCandidateWorkspaceEntry(window.location.hash,window.location.hostname) ||
       (ownerTestingReady && isOwnerTestingWorkspaceEntry(window.location.hash)) ||
-      isAuthenticatedStoreWorkspaceEntry(window.location.hash,session.getSnapshot().status));
+      isAuthenticatedStoreWorkspaceEntry(window.location.hash,sessionState.status)), [ownerTestingReady, sessionState.status]);
+  const scope = useSyncExternalStore(session.subscribe, session.getScope, session.getScope);
+  const onPreviewHost = typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app');
+  const workspace = useMemo(() => createWorkspaceClients(scope, onPreviewHost), [scope, onPreviewHost]);
   const [phase1Preview, setPhase1Preview] = useState(matchingWorkspace);
   useEffect(() => {
     const syncPreview = () => setPhase1Preview(matchingWorkspace());
     syncPreview();
     window.addEventListener('hashchange', syncPreview);
     return () => window.removeEventListener('hashchange', syncPreview);
-  }, [sessionState.status]);
+  }, [matchingWorkspace]);
   const [invitationToken, clearInvitationToken] = useInvitationToken();
   const [myInvitationId, clearMyInvitationId] = useMyInvitationRoute();
   const [invitationInboxRoute, clearInvitationInboxRoute] = useInvitationInboxRoute();
@@ -411,13 +449,7 @@ export default function RuntimeApp() {
   // Production's actual Living Workspace must use the SAME authenticated
   // real API clients as the rest of SecurePay. The Vercel preview retains its
   // explicit safe relay and may not silently write to a production API.
-  const onPreviewHost = typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app');
-  const liveWorkspaceGateways = !onPreviewHost && api && agentGateway && visionDreamGateway &&
-    communityGateway && agreementGateway && storeGateway && financialPartnerGateway && moneySnapshotGateway
-    ? { auth: api.auth, agent: agentGateway, dreams: visionDreamGateway,
-        community: communityGateway, agreements: agreementGateway, stores: storeGateway,
-        financialPartners: financialPartnerGateway, moneySnapshot: moneySnapshotGateway, media: null }
-    : undefined;
+  const { previewAgentGateway, previewWorkspaceGateways, liveWorkspaceGateways } = workspace;
   // Sample-only Gate 3 UX study. Never intercept production or token-bearing routes.
   // The real Living Workspace and its API authorities remain unchanged.
   if (phase1Preview && typeof window !== 'undefined' &&
@@ -426,14 +458,10 @@ export default function RuntimeApp() {
     return <HumanJourneysExperience />;
   if (phase1Preview) return <Phase1LivingWorkspacePreview
     key={workspaceSessionEpoch}
-    gateway={onPreviewHost ? previewAgentGateway : agentGateway}
+    gateway={onPreviewHost ? previewAgentGateway : workspace.agentGateway}
     workspaceGateways={onPreviewHost ? previewWorkspaceGateways : liveWorkspaceGateways}
-    storeIntegration={api && storeGateway && businessGateway && marketNetworkGateway
-      && (!onPreviewHost || identityStagingReady)
-      ? { gateway: storeGateway, businessGateway, marketNetworkGateway,
-          fulfilmentNeedsGateway, auth: api.auth, trustedMediaOrigin }
-      : undefined}
-    identityStagingReady={identityStagingReady} session={session} />;
+    storeIntegration={!onPreviewHost || identityStagingReady ? workspace.storeIntegration : undefined}
+    identityStagingReady={identityStagingReady} session={workspace.scopedSession} />;
   if (mode === 'fixture' && FixtureApp) {
     return <Suspense fallback={<p role="status">Loading preview…</p>}><FixtureApp /></Suspense>;
   }

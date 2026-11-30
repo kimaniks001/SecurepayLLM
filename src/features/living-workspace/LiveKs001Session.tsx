@@ -49,7 +49,7 @@ export function LiveKs001Session({ controller, nextQuestion, opening, onOpenTool
     const restored=readDraft(state.conversationId??undefined);
     setDraft(restored);
     onUnsentDraftChange?.(restored);
-  },[state.conversationId,draftRevision]);
+  },[state.conversationId,draftRevision,onUnsentDraftChange]);
   const [mini,setMini] = useState<{kind:MiniKind;question:string}|null>(null);
   const historyEnd=useRef<HTMLDivElement|null>(null);
   const lastTurn=state.turns[state.turns.length-1]?.id;

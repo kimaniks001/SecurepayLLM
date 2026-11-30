@@ -4,12 +4,15 @@ import { readFileSync } from 'node:fs';
 
 const source=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const css=source('src/index.css');
+const faces=source('src/assets/fonts/workspace-fonts.css');
 const workspace=source('src/features/living-workspace/Phase1LivingWorkspacePreview.tsx');
 const assets=source('src/assets/brand/securepay/README.txt');
 
 test('SecurePay typography uses two characterful fonts only in the draft Living Workspace',()=>{
- assert.match(css,/family=Afacad\+Flux/);
- assert.match(css,/family=Bricolage\+Grotesque/);
+ assert.match(css,/^@import '\.\/assets\/fonts\/workspace-fonts\.css'/);
+ for(const family of ['Afacad Flux','Bricolage Grotesque','Fraunces','Inter','Uncial Antiqua'])
+   assert.ok(faces.includes("font-family: '"+family+"';"), family);
+ assert.doesNotMatch(css+faces,/fonts\.googleapis\.com|fonts\.gstatic\.com|url\(\s*['"]?https?:/);
  assert.match(css,/\.sp-type-signature \{/);
  assert.match(workspace,/className="sp-type-signature(?: sp-brand-shell)? min-h-screen/);
  assert.match(workspace,/data-typography-study="Afacad-Flux-and-Bricolage"/);

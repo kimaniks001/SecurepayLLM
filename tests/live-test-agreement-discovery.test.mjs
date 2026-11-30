@@ -12,9 +12,13 @@ test('live testing: My Agreements exists in the actual unchanged three-column wo
  assert.match(shell,/aria-label="Living result"/);
  assert.match(shell,/data-workspace-frozen-layout/);
  assert.match(shell,/md:w-\[35%\] lg:max-w-\[460px\]/);
- assert.match(shell,/mode==='work' && workspaceGateways && <AgreementDiscovery/);
- assert.ok(shell.indexOf('<AgreementDiscovery')<shell.indexOf('mode===\'work\' && !openedAgreementId && liveWork?<LiveWorkResultPanel'),
-   'Agreement entry is above the live result and not conditional on lack of conversation');
+ const opening=shell.indexOf("mode==='work' && workspaceGateways && (shoppingContext");
+ const liveResult=shell.indexOf('<LiveWorkResultPanel');
+ assert.ok(opening>=0 && opening<liveResult,'Agreement entry remains above the active right-hand work result');
+ const agreementReaders=shell.slice(opening,liveResult);
+ assert.equal(agreementReaders.match(/<AgreementDiscovery gateways=\{workspaceGateways\} session=\{session\}/g)?.length,2);
+ assert.match(agreementReaders,/Existing agreements & progress/);
+ assert.doesNotMatch(shell.slice(opening,shell.indexOf('<AgreementDiscovery',opening)),/!liveWork|!liveConversationId/);
  assert.match(shell,/showEstablishedAgreements=\{false\}/);
  assert.match(continuity,/area==='work' && showEstablishedAgreements &&/);
 });
