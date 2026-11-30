@@ -3,7 +3,17 @@ import type { OfferDraftFields } from '../../components/OfferBuilderView';
 
 let pendingView: AppView | null = null;
 let pendingKs001Message: string | null = null;
-let pendingAgreementId: string | null = null;
+type PrivateEntry = { id: string; expiresAt: number };
+const privateEntryWindowMs = 60_000;
+let pendingAgreementId: PrivateEntry | null = null;
+
+function privateEntry(id: string): PrivateEntry {
+  return {id, expiresAt: Date.now() + privateEntryWindowMs};
+}
+
+function freshId(entry: PrivateEntry | null): string | null {
+  return entry && Date.now() < entry.expiresAt ? entry.id : null;
+}
 
 /**
  * One-shot in-memory navigation hints for leaving the dedicated Money route and re-entering
@@ -17,6 +27,9 @@ export function storeEntryView(view: AppView) {
 export function consumeEntryView(): AppView | null {
   const value = pendingView;
   pendingView = null;
+  if ((value === 'agreement-detail' && pendingAgreementId && !freshId(pendingAgreementId)) ||
+      (value === 'vision-board' && pendingDreamId && !freshId(pendingDreamId)) ||
+      (value === 'community' && pendingCircleId && !freshId(pendingCircleId))) return null;
   return value;
 }
 
@@ -32,11 +45,12 @@ export function consumeKs001EntryMessage(): string | null {
 
 export function storeAgreementEntry(agreementId: string) {
   pendingView = 'agreement-detail';
-  pendingAgreementId = agreementId.trim() || null;
+  const id = agreementId.trim();
+  pendingAgreementId = id ? privateEntry(id) : null;
 }
 
 export function consumeAgreementEntry(): string | null {
-  const value = pendingAgreementId;
+  const value = freshId(pendingAgreementId);
   pendingAgreementId = null;
   return value;
 }
@@ -47,28 +61,28 @@ export function consumeAgreementEntry(): string | null {
  * no URL exposes the ID, and the receiving service independently rechecks
  * ownership / membership. Never infer authority from an entry hint.
  */
-let pendingDreamId: string | null = null;
-let pendingCircleId: string | null = null;
+let pendingDreamId: PrivateEntry | null = null;
+let pendingCircleId: PrivateEntry | null = null;
 
 export function storeDreamEntry(dreamId: string): void {
   const clean = dreamId.trim();
   if (!clean) throw new Error('A Dream ID is required');
-  pendingDreamId = clean;
+  pendingDreamId = privateEntry(clean);
   pendingView = 'vision-board';
 }
 export function consumeDreamEntry(): string | null {
-  const id = pendingDreamId;
+  const id = freshId(pendingDreamId);
   pendingDreamId = null;
   return id;
 }
 export function storeCircleEntry(circleId: string): void {
   const clean = circleId.trim();
   if (!clean) throw new Error('A Circle ID is required');
-  pendingCircleId = clean;
+  pendingCircleId = privateEntry(clean);
   pendingView = 'community';
 }
 export function consumeCircleEntry(): string | null {
-  const id = pendingCircleId;
+  const id = freshId(pendingCircleId);
   pendingCircleId = null;
   return id;
 }
@@ -193,4 +207,20 @@ export function consumeWorkspaceStoreOfferEntry(): {canonicalKsNumber:string;off
   const value=pendingWorkspaceStoreOffer;
   pendingWorkspaceStoreOffer=null;
   return value;
+}
+
+/** Discard identity-scoped, tab-memory hints before a replacement session is rendered. */
+export function clearPrivateWorkspaceEntries(): void {
+  if ((pendingView === 'agreement-detail' && pendingAgreementId) ||
+      (pendingView === 'vision-board' && pendingDreamId) ||
+      (pendingView === 'community' && (pendingCircleId || pendingCommunityObjectId))) pendingView = null;
+  pendingAgreementId = null;
+  pendingDreamId = null;
+  pendingCircleId = null;
+  pendingCommunityObjectId = null;
+  pendingLivingWorkspaceConversation = null;
+  pendingKs001ConversationReturn = null;
+  workspaceMoneyReturn = null;
+  pendingStoreBusinessVisionOwner = null;
+  pendingWorkspaceStoreOffer = null;
 }

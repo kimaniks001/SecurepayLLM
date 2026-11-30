@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import ts from 'typescript';
 const source=(path)=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const app=source('src/RuntimeApp.tsx');
 const shell=source('src/features/living-workspace/Phase1LivingWorkspacePreview.tsx');
@@ -61,7 +62,7 @@ test('Phase 7: live Work bridge uses canonical conversation authority without fa
  assert.ok(!live.includes('Dream Companion'));
  assert.match(shell,/liveStarted && gateway/);
  assert.match(shell,/setLiveStarted\(true\)/);
- assert.match(app,/gateway=\{previewAgentGateway\}/);
+ assert.match(app,/gateway=\{onPreviewHost \? previewAgentGateway : agentGateway\}/);
 });
 
 test('Phase 7: preview relay never becomes a generic cross-origin API gateway', async()=>{
@@ -93,7 +94,7 @@ test('Phase 7: preview browser uses same-origin relay rather than production COR
  const gateway=source('src/features/living-workspace/previewAgentGateway.ts');
  assert.match(gateway,/api\/preview-agent\?path=/);
  assert.match(gateway,/credentials: 'same-origin'/);
- assert.match(app,/gateway=\{previewAgentGateway\}/);
+ assert.match(app,/gateway=\{onPreviewHost \? previewAgentGateway : agentGateway\}/);
 });
 
 test('Phase 7: My Work and KS001 share one canonical conversation and formation',()=>{
@@ -186,7 +187,7 @@ test('Structural workspace: real private records use the existing SecurePay sess
  assert.match(continuity,/resumeSavedBuild\(item\.savedBuildId\)/);
  assert.match(continuity,/savedRecord\.conversationId!==item\.conversationId/);
  assert.match(shell,/liveController\.resumeConversation\(conversationId\)/);
- assert.match(runtime,/workspaceGateways=\{previewWorkspaceGateways\}/);
+ assert.match(runtime,/workspaceGateways=\{onPreviewHost \? previewWorkspaceGateways : liveWorkspaceGateways\}/);
  assert.match(runtime,/identityStagingReady=\{identityStagingReady\} session=\{session\}/);
  assert.match(adapter,/createAuthGateway\(http\)/);
  assert.match(adapter,/createAgentGateway\(http\)/);
@@ -196,7 +197,7 @@ test('Structural workspace: real private records use the existing SecurePay sess
 });
 test('Structural workspace: routes preserve chosen mode and have one sign-in session',()=>{
  const runtime=source('src/RuntimeApp.tsx');
- assert.match(runtime,/living-workspace\(\?:\\\/\(\?:work\|vision\|circle\|community\)\)/);
+ assert.match(runtime,/living-workspace\(\?:\\\/\(\?:work\|vision\|circle\|community\|store\|human-journeys\)\)/);
  assert.match(shell,/location\.hash=\x27#\/preview\/living-workspace\/\x27\+next/);
  assert.match(shell,/<WorkspaceIdentityOverlay/);
  assert.match(identityOverlay,/<SignInExperience/);
@@ -232,7 +233,7 @@ test('Structural workspace: preview relay rejects untrusted origins, other peopl
  }finally{globalThis.fetch=oldFetch;}
 });
 
-test('Structural S2: Dream, Circle and Agreement IDs enter only canonical experiences',()=>{
+test('Structural S2: Dream, Circle and Agreement IDs enter only canonical experiences',async()=>{
  const bridge=source('src/features/experience/entryIntent.ts');
  const work=source('src/features/living-workspace/WorkspaceContinuityPanel.tsx');
  const router=source('src/features/agent/AgentExperience.tsx');
@@ -243,8 +244,6 @@ test('Structural S2: Dream, Circle and Agreement IDs enter only canonical experi
  assert.match(work,/storeAgreementEntry\(id\)/);
  assert.match(work,/storeDreamEntry\(id\)/);
  assert.match(work,/storeCircleEntry\(id\)/);
- assert.match(bridge,/pendingDreamId = clean/);
- assert.match(bridge,/pendingCircleId = clean/);
  assert.match(bridge,/consumeDreamEntry\(\)/);
  assert.match(bridge,/consumeCircleEntry\(\)/);
  assert.match(router,/consumeDreamEntry\(\)/);
@@ -256,7 +255,41 @@ test('Structural S2: Dream, Circle and Agreement IDs enter only canonical experi
  assert.match(dream,/dream\.dreamId !== dreamId/);
  assert.match(dreamScreen,/controller\.openOwnedById\(id\)/);
  assert.match(community,/controller\.openCircle\(circleId\)/);
- assert.doesNotMatch(bridge,/localStorage|sessionStorage|document\.cookie/);
+ const runtime=source('src/RuntimeApp.tsx');
+ assert.match(runtime,/if \(previousWorkspaceSession\.status === 'signed-in'\) clearPrivateWorkspaceEntries\(\)/);
+ const js=ts.transpileModule(bridge,{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText;
+ const intent=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+ const targets=[
+   [intent.storeDreamEntry,intent.consumeDreamEntry,'vision-board'],
+   [intent.storeCircleEntry,intent.consumeCircleEntry,'community'],
+   [intent.storeAgreementEntry,intent.consumeAgreementEntry,'agreement-detail'],
+ ];
+ const blocked=()=>{throw new Error('A navigation hint tried to access storage, cookies or a network');};
+ const globals=Object.fromEntries(['localStorage','sessionStorage','document','fetch'].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+ const now=Date.now;
+ try {
+   for(const key of Object.keys(globals))Object.defineProperty(globalThis,key,{configurable:true,get:blocked});
+   for(const [store,consume,view] of targets) {
+     Date.now=()=>1_000;
+     store('  canonical-fixture-id  ');
+     assert.equal(intent.consumeEntryView(),view);
+     assert.equal(consume(),'canonical-fixture-id');
+     assert.equal(consume(),null);
+     store('stale');
+     Date.now=()=>61_001;
+     assert.equal(intent.consumeEntryView(),null);
+     assert.equal(consume(),null);
+     store('prior-account');
+     intent.clearPrivateWorkspaceEntries();
+     assert.equal(intent.consumeEntryView(),null);
+     assert.equal(consume(),null);
+   }
+ } finally {
+   Date.now=now;
+   for(const [key,descriptor] of Object.entries(globals)) {
+     if(descriptor)Object.defineProperty(globalThis,key,descriptor);else delete globalThis[key];
+   }
+ }
 });
 test('Structural S2: preview Agreement list is person-scoped and not a generic ID reader',async()=>{
  const handler=(await import('../api/preview-workspace.js')).createLoopbackTestHandler('http://127.0.0.1:18765');
@@ -458,7 +491,7 @@ test('Structural S4: Community is member-gated and restricts public discovery to
 test('Structural S5: photo intake stays local in demo and sends through the canonical API on explicit action',()=>{
  const app=source('src/features/living-workspace/Phase1LivingWorkspacePreview.tsx');
  const intake=source('src/features/living-workspace/UniversalSourceTray.tsx');
- assert.match(app,/useState(?:<[^>]+>)?\('Photos'\)/);
+ assert.match(app,/\[activeTool, setActiveTool\][^\n]*window\.location\.hostname\.endsWith\('\.vercel\.app'\)[^\n]*\?'Stores':'Photos'\)/);
  assert.ok(app.indexOf("{ name: 'Photos'")<app.indexOf("{ name: 'Documents'"));
  assert.ok(app.includes('onEnsureConversation='));
  assert.ok(intake.includes('data-universal-source-tray'));
@@ -581,7 +614,7 @@ test('Living Store: every public product, service and capacity offer has a sourc
 test('Living Store sample catalogue is visibly fictional, photograph-led, and never writes real Store or Agreement records',()=>{
  const live=source('src/features/living-workspace/StoresTool.tsx');
  const demo=source('src/features/living-workspace/StoreDemoExperience.tsx');
- assert.match(live,/const \[showSamples,setShowSamples\]=useState\(Boolean\(onLocalProposal\)\|\|!initialServiceQuery\)/);
+ assert.match(live,/const \[showSamples,setShowSamples\]=useState\(Boolean\(onLocalProposal\)\)/);
  assert.match(live,/showSamples\?<StoreDemoExperience initialSearch=/);
  assert.match(live,/if\(showSamples\|\|!gateways\|\|!signedIn\|\|area!=='seller'\)return/);
  assert.match(live,/if\(showSamples\|\|!gateways\|\|!signedIn\|\|area!=='community'\)return/);

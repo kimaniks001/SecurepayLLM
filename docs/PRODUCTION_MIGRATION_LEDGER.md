@@ -2022,3 +2022,9 @@ Other blockers remain unchanged: returning-user MFA OTP provider, physical Andro
 ### Owner-testing staging correction — 4 November 2026
 
 FRONTEND_COMPOSITION_ONLY: The approved embedded Store/KS001 layout is retained. An explicitly configured temporary HTTPS testing origin can enable its same-origin isolated API using `VITE_SECUREPAY_OWNER_TESTING_ORIGIN`; no production or cross-origin target is accepted. A securepay.ke staging hostname retains the existing path. The canonical public Store URL is `#/shop/`; the old Gate 1 tests now execute the route parser and retain legacy `#/s/` resolver checks. No identity, Agreement or Money authority changes.
+
+### W33 Living Workspace local recovery — 30 November 2026
+
+FRONTEND_COMPOSITION_ONLY: The original three-panel preview now discards private panel state and pending Workspace record hints when the signed-in session snapshot changes. Agreement, Dream and Circle entry IDs are one-shot and expire after one minute. Their destination services still decide access. The session store exposes no stable identity, so token refresh also clears this local state. Protected preview and canonical gateway selection remain as reviewed.
+
+The disconnected browser exercise uses synthetic account and conversation data. Authenticated staging, model responses, commercial execution and D1–D6 certification remain held.
