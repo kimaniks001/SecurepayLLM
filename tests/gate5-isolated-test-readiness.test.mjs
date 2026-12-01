@@ -55,5 +55,7 @@ test('the live route remains on a non-Vercel isolated staging host, not the samp
   assert.match(runtime,/const onPreviewHost = typeof window !== 'undefined' && window\.location\.hostname\.endsWith\('\.vercel\.app'\)/);
   assert.match(runtime,/gateway=\{onPreviewHost \? previewAgentGateway : workspace\.agentGateway\}/);
   assert.match(runtime,/if \(phase1Preview\) return <Phase1LivingWorkspacePreview/);
-  assert.match(runtime,/return <HumanJourneysExperience \/>/);
+  assert.match(runtime,/if \(reviewPage && StoreReviewEntry\)/);
+  assert.match(runtime,/workspaceReviewPage\(window\.location\.hostname, window\.location\.hash/);
+  assert.match(runtime,/VITE_SECUREPAY_OFFLINE_PACKAGE === 'true' && !api/);
 });

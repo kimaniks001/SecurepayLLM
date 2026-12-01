@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { NavBar } from '../../components/NavBar';
 import { StoreHome } from '../../components/StoreHome';
 import { StoreCollectionPanel } from '../../components/StoreCollectionPanel';
@@ -24,6 +24,7 @@ import type { FulfilmentNeedsGateway, FulfilmentNeedMatchDto, SupplyRouteDto } f
 import type { AppView, ErrorStateResponse } from '../../types';
 import { createStoreController, errorText } from './controller';
 import { availabilityOptionsFor } from './view';
+import { assertSessionCurrent } from '../../api/securepay/http';
 import { createIdentityController } from '../identity/controller';
 import { secureAuthView } from '../identity/view';
 import { useAppNavPadding } from '../public/publicShell';
@@ -61,7 +62,7 @@ function LoadingNotice({ text }: { text: string }) {
  * Agreement/Trade authority is created here — only `onUseOffer` (a local view switch plus, on explicit
  * proceed, a call into the caller's Agent controller) ever leaves this feature.
  */
-export function StoreExperience({ gateway, businessGateway, marketNetworkGateway, fulfilmentNeedsGateway, auth, session, initialOfferRoute, returnContext, trustedMediaOrigin, onUseOffer, onResumeSavedWork, onNavigate, onOpenBusinessVision, onAskKs001, onStageSelections, onSelectionChange, workspaceSelection, externalNavigation, shoppingWide = false, embedded = false }: {
+type StoreExperienceProps = {
   gateway: Gateway; businessGateway: Pick<BusinessGateway, 'mine' | 'representation'>; marketNetworkGateway: Pick<MarketNetworkGateway, 'plugAvailability' | 'updatePlugAvailability' | 'plugMissions'>; fulfilmentNeedsGateway?: Pick<FulfilmentNeedsGateway, 'matches' | 'routes' | 'miniAgreementReview'>; auth: AuthGateway; session: SessionStore;
   initialOfferRoute?: { canonicalKsNumber: string; offerId: string } | null;
   returnContext?: { label: string; onReturn: () => void } | null;
@@ -80,7 +81,22 @@ export function StoreExperience({ gateway, businessGateway, marketNetworkGateway
   shoppingWide?: boolean;
   /** Signed-in Store is a CHILD of the approved Living Workspace; public routes remain standalone. */
   embedded?: boolean;
-}) {
+};
+
+export function StoreExperience(props: StoreExperienceProps) {
+  const {session} = props;
+  const scope = useSyncExternalStore(session.subscribe, session.getScope, session.getScope);
+  const status = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot).status;
+  const [boundary, setBoundary] = useState({scope,status,key:0});
+  // Same-session renewal keeps the scope. Retiring a signed-in identity must
+  // discard the entire private Store instance, including seller/Business state.
+  if (boundary.scope !== scope) {
+    setBoundary({scope,status,key:boundary.key + (boundary.status === 'signed-in' ? 1 : 0)});
+  }
+  return <StoreWithinSession key={boundary.key} {...props} />;
+}
+
+function StoreWithinSession({ gateway, businessGateway, marketNetworkGateway, fulfilmentNeedsGateway, auth, session, initialOfferRoute, returnContext, trustedMediaOrigin, onUseOffer, onResumeSavedWork, onNavigate, onOpenBusinessVision, onAskKs001, onStageSelections, onSelectionChange, workspaceSelection, externalNavigation, shoppingWide = false, embedded = false }: StoreExperienceProps) {
   const navPadding = useAppNavPadding(); // Public Experience Convergence Phase 2: no bottom-nav room in the public shell
   const [controller] = useState(() => createStoreController(gateway, trustedMediaOrigin));
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
@@ -88,15 +104,7 @@ export function StoreExperience({ gateway, businessGateway, marketNetworkGateway
   const identityState = useSyncExternalStore(identityController.subscribe, identityController.getSnapshot);
   const sessionEpoch = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const storeSignedIn = sessionEpoch.status === 'signed-in';
-  // Access-token renewal must not re-key a trader's unsent reply draft or a
-  // buyer's unfinished enquiry. Only an ACTUAL sign-in/out transition creates
-  // a new privacy epoch for the child inbox/history components.
-  const previousSessionStatus = useRef(sessionEpoch.status);
-  const privateStoreSessionEpoch = useRef<object>({});
-  if(previousSessionStatus.current !== sessionEpoch.status) {
-    previousSessionStatus.current = sessionEpoch.status;
-    privateStoreSessionEpoch.current = {};
-  }
+  const privateStoreSessionEpoch = useSyncExternalStore(session.subscribe, session.getScope, session.getScope);
   const [signInGate, setSignInGate] = useState<'manage' | 'create' | 'connect' | null>(null);
   const [showShareSheet, setShowShareSheet] = useState(false);
   const [showFullOffer, setShowFullOffer] = useState(false);
@@ -163,18 +171,6 @@ export function StoreExperience({ gateway, businessGateway, marketNetworkGateway
     }catch(error){setCollectionNotice(error instanceof Error?error.message:'Could not prepare the selected offers. They remain here.');}
     finally{setCollectionBusy(false);}
   };
-  const previousStoreSession = useRef(sessionEpoch);
-  useEffect(() => {
-    // Unsent customer messages must not follow a former authenticated identity.
-    // A guest signing in keeps their own draft; any transition away from an
-    // authenticated session clears pending private enquiry content.
-    // Normal token refresh reissues the same account's tokens and MUST NOT
-    // delete an unsent Store enquiry. An actual sign-out clears private work.
-    if (previousStoreSession.current.status === 'signed-in'
-        && sessionEpoch.status === 'signed-out')
-      {setCustomerDraft(emptyStoreCustomerDraft);selectionRef.current=[];setSelection([]);onSelectionChange?.([]);setCollectionNotice('');}
-    previousStoreSession.current = sessionEpoch;
-  }, [sessionEpoch]);
   const [manageChoices, setManageChoices] = useState<BusinessRepresentationDto[] | null>(null);
   const [manageChoiceBusy, setManageChoiceBusy] = useState(false);
   const [manageChoiceError, setManageChoiceError] = useState<string | null>(null);
@@ -195,6 +191,20 @@ export function StoreExperience({ gateway, businessGateway, marketNetworkGateway
     loading: boolean;
     error: string | null;
   } | null>(null);
+
+  const openManageChooser = useCallback(async () => {
+    setManageChoiceBusy(true);
+    setManageChoiceError(null);
+    try {
+      const businesses = await businessGateway.mine();
+      setManageChoices(businesses);
+    } catch (error) {
+      setManageChoiceError(errorText(error));
+      setManageChoices([]);
+    } finally {
+      setManageChoiceBusy(false);
+    }
+  },[businessGateway]);
 
   useEffect(() => {
     const addressSlug = typeof window !== 'undefined' ? parseDigitalStoreAddressRoute(window.location.hash) : null;
@@ -317,21 +327,7 @@ export function StoreExperience({ gateway, businessGateway, marketNetworkGateway
       if (gate === 'manage') void openManageChooser();
       // The first offer remains in the builder. Never auto-publish on identity completion.
     }
-  }, [signInGate, identityState.phase, controller, auth, session]);
-
-  const openManageChooser = async () => {
-    setManageChoiceBusy(true);
-    setManageChoiceError(null);
-    try {
-      const businesses = await businessGateway.mine();
-      setManageChoices(businesses);
-    } catch (error) {
-      setManageChoiceError(errorText(error));
-      setManageChoices([]);
-    } finally {
-      setManageChoiceBusy(false);
-    }
-  };
+  }, [signInGate, identityState.phase, auth, session, openManageChooser]);
 
   const loadPlugAvailability = async () => {
     try {
@@ -400,13 +396,16 @@ export function StoreExperience({ gateway, businessGateway, marketNetworkGateway
   };
 
   const openBusinessStore = async (business: BusinessRepresentationDto) => {
+    const scope=session.getScope();
     setManageChoiceBusy(true);
     setManageChoiceError(null);
     try {
       const confirmed = await businessGateway.representation(business.businessKsNumber);
       if (!confirmed.canActFor || confirmed.businessKsNumber !== business.businessKsNumber) throw new Error('not confirmed');
+      assertSessionCurrent(scope);
       setManageChoices(null);
       await controller.enterBusinessManagement(confirmed.businessKsNumber, confirmed.displayName ?? confirmed.businessKsNumber);
+      assertSessionCurrent(scope);
       await loadPlugAvailability();
     } catch (error) {
       setManageChoiceError(errorText(error));
@@ -541,7 +540,7 @@ export function StoreExperience({ gateway, businessGateway, marketNetworkGateway
         onJourneyNavigate={onNavigate}
         onAskKs001={onAskKs001 ? () => onAskKs001('I’m browsing the SecurePay Store. Based on what I am looking for here, what real SecurePay products, services or capabilities could help me choose, compare or move toward an Agreement? Only suggest things SecurePay can actually verify.') : undefined}
         contextLabel={returnContext?.label ?? null}
-        connectionsPanel={<StoreConnectionsHome gateway={gateway} signedIn={storeSignedIn} sessionEpoch={privateStoreSessionEpoch.current} onContinueWithKs001={continueEnquiryWithKs001} onResumeSavedWork={onResumeSavedWork} focusedEnquiryId={focusedEnquiry?.audience === 'buyer' ? focusedEnquiry.enquiryId : null}/>} 
+        connectionsPanel={<StoreConnectionsHome gateway={gateway} signedIn={storeSignedIn} sessionEpoch={privateStoreSessionEpoch} onContinueWithKs001={continueEnquiryWithKs001} onResumeSavedWork={onResumeSavedWork} focusedEnquiryId={focusedEnquiry?.audience === 'buyer' ? focusedEnquiry.enquiryId : null}/>}
       />
     );
   } else if (state.view === 'profile') {
@@ -555,7 +554,7 @@ export function StoreExperience({ gateway, businessGateway, marketNetworkGateway
         ? <StoreCustomerConnections key={state.selectedStore.data.store.id}
             gateway={gateway} sellerKs={state.selectedStore.data.store.id}
             storeName={publicDigitalAddress.storeName} offers={state.selectedStore.data.offers}
-            signedIn={storeSignedIn} sessionEpoch={privateStoreSessionEpoch.current}
+            signedIn={storeSignedIn} sessionEpoch={privateStoreSessionEpoch}
             onContinueWithKs001={continueEnquiryWithKs001}
             draft={customerDraft} setDraft={setCustomerDraft}
             onRequestSignIn={() => setSignInGate('connect')}
@@ -651,7 +650,7 @@ export function StoreExperience({ gateway, businessGateway, marketNetworkGateway
         onReviewRoute={fulfilmentNeedsGateway ? (needId, route) => void reviewRouteForAgreement(needId, route) : undefined}
         onAskKs001={onAskKs001 ? () => onAskKs001('I’m in my Store. Looking at my offers, fulfilment opportunities and current Store work, what real SecurePay products, services or capabilities could help me now? Only suggest things SecurePay can actually verify, and tell me why each one fits.') : undefined}
         opportunityInspection={opportunityInspection}
-        enquiryInbox={<StoreEnquiryInbox key={state.managedBusiness?.ksNumber ?? 'personal'} gateway={gateway} businessKs={state.managedBusiness?.ksNumber ?? null} sessionEpoch={privateStoreSessionEpoch.current} focusedEnquiryId={focusedEnquiry?.audience === 'trader' ? focusedEnquiry.enquiryId : null}/>}
+        enquiryInbox={<StoreEnquiryInbox key={state.managedBusiness?.ksNumber ?? 'personal'} gateway={gateway} businessKs={state.managedBusiness?.ksNumber ?? null} sessionEpoch={privateStoreSessionEpoch} focusedEnquiryId={focusedEnquiry?.audience === 'trader' ? focusedEnquiry.enquiryId : null}/>}
         agreementProgress={<section aria-label="Agreement progress" className="rounded-2xl border border-cream-200 bg-white p-4">
           <h3 className="font-display text-lg text-forest-900">Where an enquiry becomes work</h3>
           <p className="mt-1 text-xs leading-5 text-sand-600">

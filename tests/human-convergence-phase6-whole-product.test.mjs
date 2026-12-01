@@ -64,7 +64,7 @@ test('Vision and Community Store handoffs preserve only source/return context in
 });
 
 test('Store back behavior returns to the originating human surface when context exists', () => {
-  assert.match(store, /onBack=\{\(\) => returnContext \? returnContext\.onReturn\(\) : controller\.backToHome\(\)\}/);
+  assert.match(store, /onBack=\{\(\) => returnContext \? returnContext\.onReturn\(\) : offerOriginRef\.current==='seller' \? controller\.backToStore\(\) : controller\.backToHome\(\)\}/);
   assert.match(agent, /if \(context\.kind === 'vision'\) \{ setVisionLibrary\(true\); return; \}/);
   assert.match(agent, /if \(context\.kind === 'community'\) \{ setCommunity\(true\); return; \}/);
   assert.match(agent, /setWorkspaceAgreementId\(context\.agreementId \?\? null\)/);

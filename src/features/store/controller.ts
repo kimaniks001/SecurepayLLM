@@ -64,17 +64,21 @@ type Gateway = StoreReadGateway & StoreManageGateway;
 export function createStoreController(gateway: Gateway, trustedMediaOrigin: string | null = null) {
   let state: StoreState = { ...initial };
   const listeners = new Set<() => void>();
+  let pendingDetail = 0;
+  let pendingSearch = 0;
   const update = (patch: Partial<StoreState>) => { state = { ...state, ...patch }; listeners.forEach(listener => listener()); };
 
   async function runSearch(query: string) {
+    const request = ++pendingSearch;
     update({ query, view: 'home', search: { status: 'loading' } });
     try {
       const requests = searchRequests(query);
       const pages = await Promise.all(requests.map(params => gateway.search(params)));
+      if (request !== pendingSearch) return;
       const results = mergeSearchResults(pages.map(page => searchResultsView(page, trustedMediaOrigin)));
       update({ search: { status: 'ready', data: results } });
     } catch (error) {
-      update({ search: { status: 'error', error: asApiError(error) } });
+      if (request === pendingSearch) update({ search: { status: 'error', error: asApiError(error) } });
     }
   }
 
@@ -111,31 +115,47 @@ export function createStoreController(gateway: Gateway, trustedMediaOrigin: stri
     async submitSearch() { await runSearch(state.query); },
 
     async openStore(canonicalKsNumber: string) {
+      const request = ++pendingDetail;
       update({ view: 'profile', selectedStore: { status: 'loading' } });
       try {
         const dto = await gateway.store(canonicalKsNumber);
+        if (request !== pendingDetail || state.view !== 'profile') return;
+        if (dto.canonicalKsNumber !== canonicalKsNumber) {
+          throw new ApiError('invalid-response', 'SecurePay returned a different Store.');
+        }
         update({ selectedStore: { status: 'ready', data: { store: storeIdentityView(dto), offers: storeOffersView(dto, trustedMediaOrigin) } } });
       } catch (error) {
-        update({ selectedStore: { status: 'error', error: asApiError(error) } });
+        if (request === pendingDetail && state.view === 'profile')
+          update({ selectedStore: { status: 'error', error: asApiError(error) } });
       }
     },
 
     async openOffer(canonicalKsNumber: string, offerId: string) {
+      const request = ++pendingDetail;
       update({ view: 'offer', selectedOffer: { status: 'loading' } });
       try {
         const dto = await gateway.offer(canonicalKsNumber, offerId);
+        if (request !== pendingDetail || state.view !== 'offer') return;
         const { store, offer } = publicOfferDetailView(dto, trustedMediaOrigin);
+        if (store.id !== canonicalKsNumber || offer.id !== offerId) {
+          throw new ApiError('invalid-response', 'SecurePay returned a different Store offer.');
+        }
         update({ selectedOffer: { status: 'ready', data: { store, offer, priceMinor: dto.offer.priceMinor } } });
       } catch (error) {
-        update({ selectedOffer: { status: 'error', error: asApiError(error) } });
+        if (request === pendingDetail && state.view === 'offer')
+          update({ selectedOffer: { status: 'error', error: asApiError(error) } });
       }
     },
 
     /** Explicit "Use this": local view switch only, no backend call and no Agreement/Trade authority created. */
-    useThis() { if (state.selectedOffer.status === 'ready') update({ view: 'toAgreement' }); },
+    useThis() {
+      if (state.view !== 'offer' || state.selectedOffer.status !== 'ready') return;
+      const offer = state.selectedOffer.data.offer;
+      if (offer.lifecycle === 'published' && !offer.isExternalReference) update({ view: 'toAgreement' });
+    },
 
-    backToHome() { update({ view: 'home' }); },
-    backToStore() { update({ view: state.selectedStore.status === 'ready' ? 'profile' : 'home' }); },
+    backToHome() { ++pendingDetail; update({ view: 'home' }); },
+    backToStore() { ++pendingDetail; update({ view: state.selectedStore.status === 'ready' ? 'profile' : 'home' }); },
     backToOffer() { update({ view: state.selectedOffer.status === 'ready' ? 'offer' : 'home' }); },
 
     async enterManagement() {

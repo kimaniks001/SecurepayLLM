@@ -35,7 +35,7 @@ import { QuickSupportPanel, type QuickAssistId } from './QuickSupportPanel';
 import { PeopleInvitationsTool } from './PeopleInvitationsTool';
 import { StoresTool } from './StoresTool';
 import { StoreExperience } from '../store/StoreExperience';
-import { StoreMasterpieceLayoutReview } from '../store/StoreMasterpieceLayoutReview';
+import type { StoreReviewContent } from './StoreReviewContent';
 import { CompactStoreBrowser, initialStoreBrowserState, type StoreBrowserState, type StoreBrowserTarget } from './CompactStoreBrowser';
 import { StoreVisionSavePanel } from './StoreVisionSavePanel';
 import { StoreCartCockpit } from './StoreCartCockpit';
@@ -84,10 +84,11 @@ type EmbeddedStoreIntegration = Pick<Parameters<typeof StoreExperience>[0],
   'gateway' | 'businessGateway' | 'marketNetworkGateway' | 'fulfilmentNeedsGateway'
   | 'auth' | 'trustedMediaOrigin'>;
 
-export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, storeIntegration, session, identityStagingReady=false }: {
+export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, storeIntegration, session, storeReview, identityStagingReady=false }: {
   gateway?: AgentGateway;
   workspaceGateways?: PreviewWorkspaceGateways;
   storeIntegration?: EmbeddedStoreIntegration;
+  storeReview?: StoreReviewContent;
   session: SessionStore;
   /** Identity write operations must be backed by isolated, configured staging. */
   identityStagingReady?: boolean;
@@ -105,7 +106,8 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
   // Retired mock sign-in is deliberately inaccessible in this production candidate.
   // The historical screenshot preview remains preserved at its original commit.
   const mockSignedIn = false;
-  const signedIn=useSyncExternalStore(session.subscribe,session.getSnapshot,session.getSnapshot).status==='signed-in';
+  const sessionStatus=useSyncExternalStore(session.subscribe,session.getSnapshot,session.getSnapshot).status;
+  const signedIn=!storeReview && sessionStatus==='signed-in';
   const visionNorth=useVisionNorthJourney({signedIn,gateway,gateways:workspaceGateways,session});
   // Read-only Vercel preview: local interaction must never call the production-backed relay.
   // Signed-in users retain the existing authoritative controllers and permission gates.
@@ -204,6 +206,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
   const openingComposerText=useRef('');
   const updateUnsentComposer = useCallback((text:string)=>{openingComposerText.current=text;},[]);
   useEffect(()=>{
+    if(storeReview)return;
     const moneyHint=consumeWorkspaceMoneyReturn();
     const fromKs001=consumeLivingWorkspaceEntry();
     if(!moneyHint && !fromKs001)return;
@@ -229,7 +232,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
       }
     });
     return()=>{active=false;};
-  },[liveController,signedIn]);
+  },[liveController,signedIn,storeReview]);
   const [formationController] = useState(() => gateway ? createFormationController(gateway) : null);
   // Reuse the existing Agreement handoff and identity authorities. An inspected draft does
   // not become a formal Agreement until the separate canonical version-bound ceremony passes.
@@ -324,7 +327,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
   // Shelf presentation is remembered while this workspace stays mounted; no browser
   // storage is used for private preferences, tokens, identity or Agreement work.
   const [shelfPinned,setShelfPinned] = useState(false);
-  const [toolsOpen, setToolsOpen] = useState(shelfPinned || (typeof window!=='undefined' && window.location.hostname.endsWith('.vercel.app') && /^#\/preview\/living-workspace\/store\/?$/.test(window.location.hash)));
+  const [toolsOpen, setToolsOpen] = useState(Boolean(storeReview));
   const contextTools = tools.filter(tool => mode==='work' || (mode==='vision'
     ? ['Photos','Documents','Places','Stores'].includes(tool.name)
     : mode==='circle' ? ['Photos','Documents','Places'].includes(tool.name)
@@ -336,17 +339,11 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
     community:'Explore ways to contribute.',
   };
   const previousScreen = useRef<Screen>('chat');
-  const [activeTool, setActiveTool] = useState<(typeof tools)[number]['name']>(()=>typeof window!=='undefined' && window.location.hostname.endsWith('.vercel.app') && /^#\/preview\/living-workspace\/store\/?$/.test(window.location.hash)?'Stores':'Photos');
-  // This panel is a CHILD of the approved Living Workspace. Keep it mounted
-  // when closed so a trader does not lose an unfinished offer draft by talking
-  // to KS001. Signing out unmounts it and clears private Store state.
-  const [initialEmbeddedStoreOffer] = useState(consumeWorkspaceStoreOfferEntry);
-  // This URL is an explicitly labelled, safe layout REVIEW, not a backend
-  // activation or a mock merchant account. Only Vercel preview hosts allow it.
-  const isStoreLayoutReviewRoute = () => typeof window !== 'undefined'
-    && window.location.hostname.endsWith('.vercel.app')
-    && /^#\/preview\/living-workspace\/store\/?$/.test(window.location.hash);
-  const [storeReviewRoute, setStoreReviewRoute] = useState(isStoreLayoutReviewRoute);
+  const [activeTool, setActiveTool] = useState<(typeof tools)[number]['name']>(storeReview?'Stores':'Photos');
+  // Keep the real Store mounted during conversation switches within the same account.
+  const [initialEmbeddedStoreOffer] = useState(()=>storeReview ? null : consumeWorkspaceStoreOfferEntry());
+  const storeReviewRoute = Boolean(storeReview);
+  const StoreMasterpieceLayoutReview = storeReview?.Layout;
   const initialStoreOpen = () =>
     (typeof window !== 'undefined'
       && (/^#\/store\/?$/.test(window.location.hash) ||
@@ -397,27 +394,23 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
   // The customer can switch to the compact workspace view without losing a draft.
   // During shopping KS001 stays mounted but is visually tucked away until asked for.
   // This is a view choice only, never a second conversation or identity.
-  const [storeEverOpened, setStoreEverOpened] = useState(initialStoreOpen() || isStoreLayoutReviewRoute());
+  const [storeEverOpened, setStoreEverOpened] = useState(initialStoreOpen() || storeReviewRoute);
   const [storeHandoffBusy, setStoreHandoffBusy] = useState(false);
   const [storeHandoffError, setStoreHandoffError] = useState<string | null>(null);
   const storeTransitionLock = useRef(false);
   const storeReturnScreen = useRef<Screen>('chat');
   const closeEmbeddedStore = (target?: Screen) => {
-    setStoreOpen(false);setStoreReviewRoute(false);setStoreHandoffError(null);
+    setStoreOpen(false);setStoreHandoffError(null);
     setScreen(target ?? storeReturnScreen.current);
     // Close without unmounting the parent's KS001 controller or restoring a
     // stale Store URL on refresh (including the explicit visual-review route).
     if(typeof window!=='undefined' &&
-        (/^#\/store\/?$/.test(window.location.hash) || isStoreLayoutReviewRoute()))
+        /^#\/store\/?$/.test(window.location.hash))
       window.history.replaceState(null,'',window.location.pathname+window.location.search+'#/preview/living-workspace/work');
   };
   useEffect(() => {
     const onHash = () => {
-      const reviewing = isStoreLayoutReviewRoute();
-      setStoreReviewRoute(reviewing);
-      if (reviewing) {
-        setStoreOpen(false);setStoreEverOpened(true);setToolsOpen(true);setActiveTool('Stores');setToolSelected(true);return;
-      }
+      if (storeReviewRoute) return;
       if (signedIn && (/^#\/store\/?$/.test(window.location.hash) ||
           /^#\/store\/enquiry\/[0-9a-f-]{36}\/(?:buyer|trader)$/.test(window.location.hash))) {
         setStoreOpen(true);setStoreEverOpened(true);return;
@@ -429,8 +422,8 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
     onHash();
     window.addEventListener('hashchange',onHash);
     return () => window.removeEventListener('hashchange',onHash);
-  }, [signedIn]);
-  const [toolSelected, setToolSelected] = useState(isStoreLayoutReviewRoute);
+  }, [signedIn,storeReviewRoute]);
+  const [toolSelected, setToolSelected] = useState(storeReviewRoute);
   // The right panel leads with the Store cockpit only during Store work;
   // existing real Agreement, Circle, Vision and Community boards remain independent.
   const shoppingContext = mode==='work' && !openedAgreementId && !showAgreementHub && !showSavedWork
@@ -628,7 +621,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
     if(storeTransitionLock.current)return;
     storeTransitionLock.current=true;setStoreHandoffBusy(true);setStoreHandoffError(null);
     try{
-      if(!signedIn || !gateway || !liveController || !storeIntegration)
+      if(storeReviewRoute || !signedIn || !gateway || !liveController || !storeIntegration)
         throw new Error('Sign in to connect this Store offer to KS001.');
       const current=liveController.getSnapshot();
       if(current.busy || current.pending || workActionLock.current)
@@ -744,9 +737,13 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
   /** Explicit View Store/Item is the ONLY compact-tool action that swaps the
    * middle display. The KS001 session remains mounted and unchanged underneath. */
   const expandCompactStore=(target:Omit<StoreBrowserTarget,'requestId'>)=>{
+    if(!storeIntegration && !storeReviewRoute) {
+      setReturnError('A connected Store is needed to open that view.');
+      return;
+    }
     storeNavigationSequence.current+=1;
     setStoreNavigation({...target,requestId:storeNavigationSequence.current});
-    setStoreReviewRoute(uiOnlyPreview||!signedIn);
+
     setStoreEverOpened(true);
     setStoreOpen(true);
     setStoreHandoffError(null);
@@ -961,12 +958,12 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
                 : activeTool==='Stores'?<>
                   <CompactStoreBrowser
                     browser={storeBrowser} onBrowserChange={setStoreBrowser}
-                    gateway={storeIntegration?.gateway || workspaceGateways?.stores}
+                    gateway={workspaceGateways?.stores ?? storeIntegration?.gateway}
                     trustedMediaOrigin={storeIntegration?.trustedMediaOrigin || null}
-                    example={uiOnlyPreview || !signedIn}
+                    reviewCatalogue={storeReview?.catalogue}
                     selection={storeSelected}
                     onAddCart={offer=>{
-                      const next=collectOffer(storeSelected,offer,'agreement',uiOnlyPreview||!signedIn);
+                      const next=collectOffer(storeSelected,offer,'agreement',storeReviewRoute);
                       setStoreSelected(next);
                     }}
                     onSaveVision={setVisionStoreOffer}
@@ -981,19 +978,17 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
                     <div className="mt-2"><StoresTool
                     key={phase4Journey || storeServiceQuery || 'general-store'} initialServiceQuery={storeServiceQuery || undefined} initialQuickAssistNeed={storeQuickAssistNeed || undefined}
                     initialAssistance={phase4Journey==='plug'||phase4Journey==='master'?phase4Journey:null}
-                    onLocalProposal={uiOnlyPreview&&mode==='work'?text=>{addPreviewNote(text);closeTool();}:undefined}
-                    onLocalBuyingPlan={uiOnlyPreview&&mode==='work'?continueSampleBuyingPlan:undefined}
-                    initialSamplePlan={uiOnlyPreview?sampleBuyingPlan:undefined}
+                    onLocalProposal={storeReviewRoute&&mode==='work'?text=>{addPreviewNote(text);closeTool();}:undefined}
+                    onLocalBuyingPlan={storeReviewRoute&&mode==='work'?continueSampleBuyingPlan:undefined}
+                    initialSamplePlan={storeReviewRoute?sampleBuyingPlan:undefined}
+                    StoreDemoExperience={storeReview?.Samples}
                     gateways={workspaceGateways} signedIn={signedIn&&!mockSignedIn} onOpenPhoto={()=>openTool('Photos')}
                     agreementNeeds={formationState?.data?.conversationId===liveConversationId
                       ? [...formationState.data.what,...formationState.data.conditions].map(term=>term.value).filter(Boolean)
                       : []}
                     onContinue={async message=>{
                       if(mode!=='work')throw new Error('Open My Work to discuss Agreement terms with KS001.');
-                      if(!liveController)throw new Error('KS001 is unavailable');
-                      setLiveStarted(true);setLiveWork(true);
-                      await liveController.send(message);
-                      if(liveController.getSnapshot().error||liveController.getSnapshot().pending)throw new Error('Unconfirmed turn');
+                      await prepareEmbeddedStoreQuestion(message);
                       closeTool();
                     }}/></div>
                   </details>
@@ -1022,7 +1017,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
                     }}/>
                 : activeTool==='Quick Assist'?<QuickSupportPanel
                     key={phase4Journey || quickAssistSeed || 'quick-assist'} collection={quickAssistCollection} onCollectionChange={setQuickAssistCollection} initialRequest={quickAssistSeed}
-                    onLocalProposal={uiOnlyPreview&&mode==='work'?text=>{addPreviewNote(text);closeTool();}:undefined}
+                    onLocalProposal={storeReviewRoute&&mode==='work'?text=>{addPreviewNote(text);closeTool();}:undefined}
                     onFindStoreOffers={(service,requestedTask)=>{setStoreServiceQuery(service==='stays'?'accommodation':'transport');setStoreQuickAssistNeed(requestedTask);setActiveTool('Stores');setToolSelected(true);}}
                     onContinue={mode==='work' && gateway && !mockSignedIn && !uiOnlyPreview ? async message=>{
                       if(!liveController)throw new Error('KS001 is unavailable');
@@ -1191,7 +1186,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
       {/* One real Store tool body INSIDE the masterpiece. Keep it mounted while
           closed so unsent offer edits remain in its existing StoreController.
           Public trader Shops continue to use their dedicated public route. */}
-      {((signedIn && !!storeIntegration) || storeReviewRoute) && storeEverOpened && <section
+      {(!!storeIntegration || storeReviewRoute) && storeEverOpened && <section
         data-masterpiece-digital-store
         aria-label="Digital Stores inside Living Workspace"
         aria-hidden={!storeOpen}
@@ -1214,8 +1209,8 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
         {storeHandoffBusy && <p role="status" className="shrink-0 bg-cream-50 px-4 py-2 text-xs text-forest-800">Verifying your Store source with KS001. No Agreement has been accepted.</p>}
         {storeHandoffError && <p role="alert" className="shrink-0 border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs text-amber-900">{storeHandoffError}</p>}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" data-store-feature-preservation data-store-expanded-middle>
-          {storeReviewRoute && (!signedIn || !storeIntegration)
-            ? <StoreMasterpieceLayoutReview shopFocused={false} externalNavigation={storeNavigation} onSelectionChange={setStoreSelected} workspaceSelection={storeSelected}
+          {storeReview && StoreMasterpieceLayoutReview
+            ? <StoreMasterpieceLayoutReview catalogue={storeReview.catalogue} shopFocused={false} externalNavigation={storeNavigation} onSelectionChange={setStoreSelected} workspaceSelection={storeSelected}
                 onOpenKs001Preview={(message,storeContext)=>{
                   if(message)addPreviewNote(message,'store',storeContext);
                   else addPreviewNote('I would like to talk about this Store choice.','store');

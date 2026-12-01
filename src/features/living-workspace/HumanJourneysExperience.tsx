@@ -9,6 +9,7 @@ import type { SelectionItem } from '../store/shopSelection.mjs';
 import { collectOffer, removeSelected, selectionToKs001, updateSelectedQuantity } from '../store/shopSelection.mjs';
 import { CompactStoreBrowser, initialStoreBrowserState, type StoreBrowserState, type StoreBrowserTarget } from './CompactStoreBrowser';
 import { StoreMasterpieceLayoutReview } from '../store/StoreMasterpieceLayoutReview';
+import type { StoreReviewCatalogue } from './StoreReviewContent';
 import { storeOfferAssistTurn } from '../store/offerAssistTurn.mjs';
 import securepayWordmark from '../../assets/brand/securepay/securepay-wordmark-horizontal.png';
 
@@ -133,7 +134,6 @@ const SCENARIOS: Scenario[] = [
     ],
   },
 ];
-const STORAGE_KEY = 'securepay-gate3-human-journeys-preview-v1';
 const labels = (field: Field) => QUESTION_LABELS[field];
 function initialWork(s: Scenario): Work {
   return {
@@ -148,23 +148,6 @@ function initialWork(s: Scenario): Work {
 function initialWorks(): Record<WorkId, Work> {
   return Object.fromEntries(SCENARIOS.map(s=>[s.id,initialWork(s)])) as Record<WorkId, Work>;
 }
-function validWork(value: unknown): value is Work {
-  if (!value || typeof value !== 'object') return false;
-  const w=value as Partial<Work>;
-  return typeof w.title==='string' && typeof w.draft==='string' && typeof w.draftFromStore==='boolean'
-    && !!w.facts && Array.isArray(w.deferred) && Array.isArray(w.turns) && Array.isArray(w.sources)
-    && Array.isArray(w.milestones) && Array.isArray(w.cart);
-}
-function restoredWorks():Record<WorkId,Work> {
-  const defaults=initialWorks();
-  try {
-    const raw=window.sessionStorage.getItem(STORAGE_KEY);
-    if(!raw)return defaults;
-    const saved=JSON.parse(raw) as Partial<Record<WorkId, Work>>;
-    for(const s of SCENARIOS)if(validWork(saved[s.id]))defaults[s.id]=saved[s.id]!;
-  }catch{/* Review works without browser storage. */}
-  return defaults;
-}
 function nextQuestion(work:Work,scenario:Scenario) {
   return scenario.questions.find(q=>!work.facts[q.field] && !work.deferred.includes(q.field));
 }
@@ -177,8 +160,8 @@ const TOOL_ACTIONS: {id: SourceKind; title:string; icon:typeof MapPin}[] = [
   {id:'date',title:'Date & Time',icon:CalendarDays},
 ];
 
-export function HumanJourneysExperience() {
-  const [works,setWorks]=useState<Record<WorkId,Work>>(restoredWorks);
+export function HumanJourneysExperience({catalogue}: {catalogue:StoreReviewCatalogue}) {
+  const [works,setWorks]=useState<Record<WorkId,Work>>(initialWorks);
   const [workId,setWorkId]=useState<WorkId>('cctv');
   const [activeTool,setActiveTool]=useState<'overview'|'stores'|SourceKind>('overview');
   const [middle,setMiddle]=useState<'chat'|'store'>('chat');
@@ -192,9 +175,6 @@ export function HumanJourneysExperience() {
   const next=nextQuestion(current,scenario);
   const count=current.cart.filter(item=>item.destination==='agreement').reduce((n,item)=>n+item.quantity,0);
   const mentioned=Object.entries(current.facts).filter(([,value])=>Boolean(value?.trim()));
-  useEffect(()=>{
-    try{window.sessionStorage.setItem(STORAGE_KEY,JSON.stringify(works));}catch{/* No persistence guarantee. */}
-  },[works]);
   const update=(id:WorkId,change:(current:Work)=>Work)=>{
     setWorks(prev=>({...prev,[id]:change(prev[id])}));
   };
@@ -266,6 +246,16 @@ export function HumanJourneysExperience() {
   };
   const editMilestone=(id:string,field:'owner'|'date'|'proof',value:string)=>
     update(workId,w=>({...w,milestones:w.milestones.map(m=>m.id===id?{...m,[field]:value.slice(0,140)}:m)}));
+  useEffect(()=>{
+    const discardOnRestore=(event: PageTransitionEvent)=>{
+      if(!event.persisted)return;
+      setWorks(initialWorks());setWorkId('cctv');setActiveTool('overview');
+      setSourceText('');setMiddle('chat');setMobilePanel('chat');
+      setBrowser(initialStoreBrowserState);setStoreNavigation(null);setNotice('');
+    };
+    window.addEventListener('pageshow',discardOnRestore);
+    return ()=>window.removeEventListener('pageshow',discardOnRestore);
+  },[]);
   const reset=()=>{
     setWorks(initialWorks());setNotice('All sample notes in this browser tab have been cleared.');
     setMiddle('chat');setBrowser(initialStoreBrowserState);setMobilePanel('chat');
@@ -316,12 +306,12 @@ export function HumanJourneysExperience() {
               <span className="mt-1 block text-[0.72rem] text-sand-600">{s.description}</span>
               <span className="mt-1 block text-[0.68rem] text-sand-500">{works[s.id].turns.length-2} additional conversation messages · {works[s.id].cart.length} Store selections</span>
             </button>)}
-            <p className="rounded-xl bg-cream-50 p-2.5 text-xs text-sand-600">Switch projects freely. Each keeps its own draft, sources, questions, milestones and cart in this browser tab.</p>
+            <p className="rounded-xl bg-cream-50 p-2.5 text-xs text-sand-600">Switch projects freely. Each keeps its own draft, sources, questions, milestones and cart while this review is open.</p>
           </div>}
           {activeTool==='stores'&&<div className="min-h-0 flex-1 overflow-y-auto">
             <p className="mb-2 text-xs text-sand-600">Search existing sample Store offers, or expand a shop into the middle panel. Your KS001 conversation is kept.</p>
             <CompactStoreBrowser key={workId} browser={browser} onBrowserChange={setBrowser}
-              example selection={current.cart} onAddCart={addCart} onSaveVision={()=>setNotice('Vision is separate. Nothing is saved from this sample.')}
+              reviewCatalogue={catalogue} selection={current.cart} onAddCart={addCart} onSaveVision={()=>setNotice('Vision is separate. Nothing is saved from this sample.')}
               onDiscuss={discussOffer} onDiscussCart={discussCart} onExpand={expandStore}
               onPhotoSearch={()=>setActiveTool('photo')} onManage={()=>expandStore({kind:'manage'})}/>
           </div>}
@@ -355,7 +345,7 @@ export function HumanJourneysExperience() {
               <span className="rounded-full bg-cream-100 px-2 py-1.5 text-[0.68rem] text-sand-700">Draft · not agreed</span>}
           </header>
           {middle==='store'?<div className="min-h-0 flex-1 overflow-y-auto" data-store-expanded-middle>
-            <StoreMasterpieceLayoutReview key={workId} shopFocused={false} externalNavigation={storeNavigation}
+            <StoreMasterpieceLayoutReview catalogue={catalogue} key={workId} shopFocused={false} externalNavigation={storeNavigation}
               workspaceSelection={current.cart} onSelectionChange={setCart}
               onOpenKs001Preview={(message)=>{if(message)prepareStoreMessage(message);else setMiddle('chat');}}/>
           </div>:<>

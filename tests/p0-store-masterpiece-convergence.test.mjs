@@ -36,10 +36,13 @@ test('P0: authenticated Store is mounted inside the ONE actual Living Workspace 
 
 test('P0: preview Store has an explicit route, reused Store component, labelled examples and NO fake backend', () => {
   assert.match(runtime, /(?:work\|vision\|circle\|community\|store)/);
-  assert.match(living, /isStoreLayoutReviewRoute/);
-  assert.match(living, /setStoreReviewRoute\(reviewing\)/);
+  assert.match(runtime, /VITE_SECUREPAY_STORE_REVIEW === 'true'/);
+  assert.match(runtime, /workspaceReviewPage\(window\.location\.hostname, window\.location\.hash/);
+  assert.match(living, /const storeReviewRoute = Boolean\(storeReview\)/);
+  assert.doesNotMatch(living, /from ['"][^'"]*storeData/);
   assert.match(living, /<StoreMasterpieceLayoutReview/);
-  assert.match(living, /!signedIn \|\| !storeIntegration/);
+  assert.match(living, /storeReview && StoreMasterpieceLayoutReview/);
+  assert.match(living, /reviewCatalogue=\{storeReview\?\.catalogue\}/);
   assert.match(review, /<StoreHome/);
   assert.match(review, /embedded/);
   assert.match(review, /data-p0-layout-review-only/);
@@ -144,10 +147,11 @@ test('P0: previously approved other-area source offers and Business KS are not l
 });
 
 test('P0: refreshing an access token cannot erase a buyer\'s unfinished Store enquiry', () => {
-  assert.match(store, /sessionEpoch\.status === 'signed-out'/);
+  assert.match(store, /useSyncExternalStore\(session\.subscribe, session\.getScope, session\.getScope\)/);
   assert.doesNotMatch(store, /previousStoreSession\.current !== sessionEpoch/);
-  assert.match(store, /previousSessionStatus\.current !== sessionEpoch\.status/);
-  assert.match(store, /sessionEpoch=\{privateStoreSessionEpoch\.current\}/);
+  assert.match(store, /boundary\.scope !== scope/);
+  assert.match(store, /key:boundary\.key \+ \(boundary\.status === 'signed-in' \? 1 : 0\)/);
+  assert.match(store, /sessionEpoch=\{privateStoreSessionEpoch\}/);
   assert.doesNotMatch(store, /sessionEpoch=\{sessionEpoch\}/);
 });
 

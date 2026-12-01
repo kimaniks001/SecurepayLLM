@@ -5,7 +5,8 @@ import { isOwnerTestingOrigin, isOwnerTestingWorkspaceEntry } from './features/e
 import { createPreviewWorkspaceGateways } from './features/living-workspace/previewWorkspaceGateways';
 import { createPreviewAgentGateway } from './features/living-workspace/previewAgentGateway';
 import { Phase1LivingWorkspacePreview } from './features/living-workspace/Phase1LivingWorkspacePreview';
-import { HumanJourneysExperience } from './features/living-workspace/HumanJourneysExperience';
+import { workspaceReviewPage } from './features/living-workspace/reviewRoute';
+import { retireRehearsalStorage } from './features/living-workspace/retireRehearsalStorage';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { storeAgreementEntry, storeEntryView, storeKs001EntryMessage, hasWorkspaceMoneyReturn, clearWorkspaceMoneyReturn, clearPrivateWorkspaceEntries } from './features/experience/entryIntent';
 import { AgentExperience } from './features/agent/AgentExperience';
@@ -402,7 +403,28 @@ function createWorkspaceClients(scope: AbortSignal, onPreviewHost: boolean) {
   return { scopedSession, agentGateway, previewAgentGateway, previewWorkspaceGateways, liveWorkspaceGateways, storeIntegration };
 }
 
+// Canonical builds contain no executable Store review catalogue.
+const StoreReviewEntry = import.meta.env.VITE_SECUREPAY_STORE_REVIEW === 'true'
+  ? lazy(() => import('./review/StoreReviewEntry')) : null;
+function subscribeToReviewRoute(notify: () => void) {
+  window.addEventListener('hashchange', notify);
+  window.addEventListener('popstate', notify);
+  window.addEventListener('pageshow', notify);
+  return () => {
+    window.removeEventListener('hashchange', notify);
+    window.removeEventListener('popstate', notify);
+    window.removeEventListener('pageshow', notify);
+  };
+}
+function currentReviewPage() {
+  if (!StoreReviewEntry || typeof window === 'undefined') return null;
+  return workspaceReviewPage(window.location.hostname, window.location.hash,
+    import.meta.env.VITE_SECUREPAY_OFFLINE_PACKAGE === 'true' && !api);
+}
+
 export default function RuntimeApp() {
+  useEffect(retireRehearsalStorage, []);
+  const reviewPage = useSyncExternalStore(subscribeToReviewRoute, currentReviewPage, () => null);
   const sessionState = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const ownerTestingReady = typeof window !== 'undefined' && !!api &&
     isOwnerTestingOrigin(api.baseUrl, window.location.origin, import.meta.env.VITE_SECUREPAY_OWNER_TESTING_ORIGIN);
@@ -450,12 +472,9 @@ export default function RuntimeApp() {
   // real API clients as the rest of SecurePay. The Vercel preview retains its
   // explicit safe relay and may not silently write to a production API.
   const { previewAgentGateway, previewWorkspaceGateways, liveWorkspaceGateways } = workspace;
-  // Sample-only Gate 3 UX study. Never intercept production or token-bearing routes.
-  // The real Living Workspace and its API authorities remain unchanged.
-  if (phase1Preview && typeof window !== 'undefined' &&
-      window.location.hostname.endsWith('.vercel.app') &&
-      /^#\/preview\/living-workspace\/human-journeys\/?$/.test(window.location.hash))
-    return <HumanJourneysExperience />;
+  if (reviewPage && StoreReviewEntry) return <Suspense fallback={<p role="status">Loading review…</p>}>
+    <StoreReviewEntry key={reviewPage + workspaceSessionEpoch} page={reviewPage} session={workspace.scopedSession} />
+  </Suspense>;
   if (phase1Preview) return <Phase1LivingWorkspacePreview
     key={workspaceSessionEpoch}
     gateway={onPreviewHost ? previewAgentGateway : workspace.agentGateway}

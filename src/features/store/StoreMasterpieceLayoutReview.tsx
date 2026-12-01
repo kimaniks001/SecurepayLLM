@@ -6,7 +6,7 @@ import { ShopOfferCard, ShopOfferCover } from '../../components/ShopOfferCard';
 import { StoreCollectionPanel } from '../../components/StoreCollectionPanel';
 import type { SelectionItem, StoreDestination } from './shopSelection.mjs';
 import { collectOffer, removeSelected, updateSelectedQuantity, updateSelectedBuyerNote, selectionToKs001 } from './shopSelection.mjs';
-import { demoStores, getOfferById, getOffersByStore, getStoreById, searchOffers } from '../../storeData';
+import type { StoreReviewCatalogue } from '../living-workspace/StoreReviewContent';
 import type { StoreBrowserTarget } from '../living-workspace/CompactStoreBrowser';
 import { storeOfferAssistTurn } from './offerAssistTurn.mjs';
 import type { PreviewStoreContext } from '../living-workspace/PreviewWorkNotes';
@@ -37,7 +37,7 @@ function itemCheck(offer:StoreOffer) {
   return ['What is the exact item, quantity and condition?','Is it currently available?','How will it be delivered or collected?'];
 }
 
-export function StoreMasterpieceLayoutReview({shopFocused=true,onSelectionChange,workspaceSelection,onOpenKs001Preview,externalNavigation}:{shopFocused?:boolean;onSelectionChange?:(items:SelectionItem[])=>void;workspaceSelection?:SelectionItem[];onOpenKs001Preview?:(message?:string,storeContext?:PreviewStoreContext)=>void;externalNavigation?:StoreBrowserTarget|null}) {
+export function StoreMasterpieceLayoutReview({catalogue,shopFocused=true,onSelectionChange,workspaceSelection,onOpenKs001Preview,externalNavigation}:{catalogue:StoreReviewCatalogue;shopFocused?:boolean;onSelectionChange?:(items:SelectionItem[])=>void;workspaceSelection?:SelectionItem[];onOpenKs001Preview?:(message?:string,storeContext?:PreviewStoreContext)=>void;externalNavigation?:StoreBrowserTarget|null}) {
   const [page,setPage] = useState<Page>('shop');
   useEffect(()=>{
     if(!externalNavigation)return;
@@ -50,7 +50,7 @@ export function StoreMasterpieceLayoutReview({shopFocused=true,onSelectionChange
     }else if(externalNavigation.kind==='marketplace'){
       setPage('shop');
     }
-  },[externalNavigation?.requestId]);
+  },[externalNavigation]);
   const [quickShopOffer,setQuickShopOffer] = useState<string|null>(null);
   const [query,setQuery] = useState('');
   const [offerId,setOfferId] = useState<string | null>(null);
@@ -102,11 +102,11 @@ export function StoreMasterpieceLayoutReview({shopFocused=true,onSelectionChange
       }
     }catch(error){setCollectionNotice(error instanceof Error?error.message:'Could not prepare that selection.');}
   };
-  const visible = demoPublished(searchOffers(query));
-  const selectedOffer = offerId ? getOfferById(offerId) : null;
-  const selectedShop = storeId ? getStoreById(storeId) : null;
+  const visible = demoPublished(catalogue.search(query));
+  const selectedOffer = offerId ? catalogue.offer(offerId) : null;
+  const selectedShop = storeId ? catalogue.store(storeId) : null;
   const back = () => {setPage('shop');setNotice('');};
-  const shopOffers = selectedShop ? demoPublished(getOffersByStore(selectedShop.id)) : [];
+  const shopOffers = selectedShop ? demoPublished(catalogue.offersFor(selectedShop.id)) : [];
   const startEnquiry = (offer:StoreOffer) => {
     setQuestion('I am interested in '+offer.title+' from '+offer.storeName+
       '. Help me clarify what is included, confirm availability and terms, and prepare a fair-trade enquiry.');
@@ -145,7 +145,7 @@ export function StoreMasterpieceLayoutReview({shopFocused=true,onSelectionChange
         <StoreHome embedded
           query={query} onQueryChange={setQuery}
           offers={visible}
-          stores={demoStores.map(store=>({...store,verified:false}))}
+          stores={catalogue.stores.map(store=>({...store,verified:false}))}
           shoppingWide={shopFocused}
           selection={selection}
           onCollect={collect}

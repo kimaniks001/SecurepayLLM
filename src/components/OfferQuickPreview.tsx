@@ -54,8 +54,9 @@ export function OfferQuickPreview({ offer, onBack, backLabel = 'Results', source
           {unavailable ? (
             <p className="mt-2 text-sm text-sand-600">This offer is currently unavailable. You can still inspect the Store, ask KS001, or read the full offer.</p>
           ) : (
-            <p className="mt-2 text-sm text-sand-600">Interested? Ask KS001 what matters, visit the trader's shop or work out the agreement details. Viewing an offer never reserves or pays for it.</p>
+            <p className="mt-2 text-sm text-sand-600">Interested? Ask KS001 what matters, visit the trader's shop or work out the agreement details.</p>
           )}
+          <p className="mt-2 text-xs text-sand-700">Viewing or selecting an offer creates no obligation. No Agreement or payment is created by previewing it, and no funds are reserved.</p>
           {onCollect && <div className="mt-4 grid gap-2 sm:grid-cols-2">
             <button type="button" onClick={()=>onCollect(offer,'vision')}
               className="min-h-11 rounded-xl border border-forest-200 bg-forest-50 px-4 text-sm font-semibold text-forest-800">+ Add to Vision</button>

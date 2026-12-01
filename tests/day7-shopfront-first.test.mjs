@@ -23,9 +23,11 @@ test('the real Store starts with a visible buy, sell, manage choice and search (
 
 test('store shopfront preview shows the existing StoreHome with genuinely visible sample offers and shops',()=>{
   assert.match(preview,/import \{ StoreHome \}/);
-  assert.match(preview,/import \{ demoStores, getOfferById, getOffersByStore, getStoreById, searchOffers \}/);
+  assert.match(src('src/review/StoreReviewEntry.tsx'), /import \{ demoStores, getOfferById, getOffersByStore, getStoreById, searchOffers \} from '\.\.\/storeData'/);
+  assert.doesNotMatch(preview,/from ['"][^'"]*storeData/);
+  assert.match(preview,/catalogue\.search\(query\)/);
   assert.match(preview,/offers=\{visible\}/);
-  assert.match(preview,/stores=\{demoStores\.map/);
+  assert.match(preview,/stores=\{catalogue\.stores\.map/);
   assert.match(preview,/searchStatus="ready"/);
   assert.doesNotMatch(preview,/offers=\{\[\]\}|stores=\{\[\]\}|searchStatus="error"/);
   assert.match(preview,/Not live trader listings/);

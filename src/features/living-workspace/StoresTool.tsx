@@ -5,7 +5,7 @@ import type { OfferKind, PublicSearchResultView, PublicStoreView, StoreOfferResp
 import type { CurrentUserActionResponse } from '../../api/securepay/agreements/dto';
 import type { CommunityProjectDto, CommunityServiceOpportunityDto } from '../../api/securepay/community/dto';
 import { storeAgreementEntry } from '../experience/entryIntent';
-import { StoreDemoExperience } from './StoreDemoExperience';
+import type { StoreReviewContent } from './StoreReviewContent';
 import { StorePhoto } from './StorePhotoViewer';
 import { StoreHumanHelp, type StoreHumanRelation } from './StoreHumanHelp';
 import { StoreBuyingPlan, addStoreBuyingLine, emptyStoreBuyingPlan, MAX_STORE_PLAN_LINES, storeBuyingPrompt, type StoreBuyingLine, type LocalStoreBuyingPlan } from './StoreBuyingPlan';
@@ -40,7 +40,7 @@ function OfferPhoto({refs,title}:{refs:string[];title:string}){
 }
 function Status({text}:{text:string}){return <p role="status" className="rounded-xl bg-cream-50 p-3 text-xs text-sand-600">{text}</p>;}
 
-export function StoresTool({onContinue,agreementNeeds=[],gateways,signedIn=false,onOpenPhoto,initialServiceQuery,initialQuickAssistNeed,onLocalProposal,onLocalBuyingPlan,initialSamplePlan,initialAssistance}:{onContinue:(message:string)=>Promise<void>;agreementNeeds?:string[];gateways?:PreviewWorkspaceGateways;signedIn?:boolean;onOpenPhoto?:()=>void;initialServiceQuery?:string;initialQuickAssistNeed?:string;onLocalProposal?:(text:string)=>void;onLocalBuyingPlan?:(plan:LocalStoreBuyingPlan)=>void;initialSamplePlan?:LocalStoreBuyingPlan|null;initialAssistance?:'plug'|'master'|null}){
+export function StoresTool({onContinue,agreementNeeds=[],gateways,signedIn=false,onOpenPhoto,initialServiceQuery,initialQuickAssistNeed,onLocalProposal,onLocalBuyingPlan,initialSamplePlan,initialAssistance,StoreDemoExperience}:{onContinue:(message:string)=>Promise<void>;agreementNeeds?:string[];gateways?:PreviewWorkspaceGateways;signedIn?:boolean;onOpenPhoto?:()=>void;initialServiceQuery?:string;initialQuickAssistNeed?:string;onLocalProposal?:(text:string)=>void;onLocalBuyingPlan?:(plan:LocalStoreBuyingPlan)=>void;initialSamplePlan?:LocalStoreBuyingPlan|null;initialAssistance?:'plug'|'master'|null;StoreDemoExperience?:StoreReviewContent['Samples']}){
  const [area,setArea]=useState<Area>('buyer');
  const [kind,setKind]=useState<OfferKind>(initialServiceQuery ? 'SERVICE' : 'PRODUCT');
  const [query,setQuery]=useState(initialServiceQuery || '');
@@ -67,7 +67,8 @@ export function StoresTool({onContinue,agreementNeeds=[],gateways,signedIn=false
  const [revision,setRevision]=useState(0);
  // Day 5 real-commerce gate: a live Store entry must never silently start inside a
  // fictional marketplace. Local-only preview explicitly opts into the sample world.
- const [showSamples,setShowSamples]=useState(Boolean(onLocalProposal));
+ const [sampleSelected,setShowSamples]=useState(Boolean(StoreDemoExperience));
+ const showSamples=Boolean(StoreDemoExperience)&&sampleSelected;
  const [storeRelations,setStoreRelations]=useState<StoreHumanRelation[]>([]);
  const [planLines,setPlanLines]=useState<StoreBuyingLine[]>([]);
  const [planDraft,setPlanDraft]=useState({...emptyStoreBuyingPlan});
@@ -125,7 +126,7 @@ export function StoresTool({onContinue,agreementNeeds=[],gateways,signedIn=false
  async function askKs001(message:string){
   if(busy)return;
   setBusy(true);setError('');setNotice('');
-  try{await onContinue(message);setNotice('Continuing with KS001 in the same workspace.');}
+  try{await onContinue(message);setNotice('Ready in KS001. Review the message before sending.');}
   catch{setError('The request was not confirmed. Check KS001 Chat before retrying.');}
   finally{setBusy(false);}
  }
@@ -214,7 +215,7 @@ export function StoresTool({onContinue,agreementNeeds=[],gateways,signedIn=false
  const currentOffer=selectedStore.data;
  const communityReady=area==='community';
  return <section aria-label="Store marketplace and workspace" className="space-y-3 text-sm">
-   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cream-200 bg-white p-2" role="group" aria-label="Choose sample or real Stores">
+   {StoreDemoExperience && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-cream-200 bg-white p-2" role="group" aria-label="Choose sample or real Stores">
      <span className="px-1 text-xs font-medium text-sand-600">Explore Stores</span>
      <div className="flex gap-1">
        <button type="button" onClick={()=>setShowSamples(true)} aria-pressed={showSamples}
@@ -222,8 +223,8 @@ export function StoresTool({onContinue,agreementNeeds=[],gateways,signedIn=false
        <button type="button" onClick={()=>setShowSamples(false)} aria-pressed={!showSamples}
          className={!showSamples?'rounded-full bg-forest-800 px-3 py-2 text-xs text-white':'rounded-full border border-cream-200 px-3 py-2 text-xs'}>Real Stores</button>
      </div>
-   </div>
-   {showSamples?<StoreDemoExperience initialSearch={initialServiceQuery} initialAssistance={initialAssistance} onLocalProposal={onLocalProposal} onLocalBuyingPlan={onLocalBuyingPlan} initialSamplePlan={initialSamplePlan}/>:<>
+   </div>}
+   {showSamples&&StoreDemoExperience?<StoreDemoExperience initialSearch={initialServiceQuery} initialAssistance={initialAssistance} onLocalProposal={onLocalProposal} onLocalBuyingPlan={onLocalBuyingPlan} initialSamplePlan={initialSamplePlan}/>:<>
    <div className="flex items-center justify-between gap-2">
      <div><p className="text-xs text-sand-600">SecurePay Stores</p><p className="text-lg font-semibold">{area==='buyer'?'Discover good work':area==='seller'?'My Store':'Together'}</p></div>
      {area==='seller'&&signedIn&&<button onClick={()=>setRevision(v=>v+1)} aria-label="Refresh my Store" className="rounded-full border border-cream-200 p-2"><RefreshCw size={16}/></button>}
