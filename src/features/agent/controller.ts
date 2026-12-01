@@ -655,6 +655,10 @@ export function createAgentController(gateway: Pick<AgentGateway, 'createConvers
         sourceOwnerKsNumber: fact.sourceOwnerKsNumber,
         ...(actionId ? { sourceSelectionActionId: actionId } : {}),
       });
+      if (selection.sourceType !== 'STORE_LISTING' || selection.sourceId !== fact.sourceId ||
+          selection.sourceOwnerKsNumber !== fact.sourceOwnerKsNumber) {
+        throw new Error('SecurePay did not confirm the exact selected Store offer.');
+      }
       if (fact.enquiryId) {
         // Server independently checks buyer ownership + enquiry status +
         // selected Store source + current published offer and price.

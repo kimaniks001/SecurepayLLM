@@ -57,7 +57,7 @@ test('one shared parent cart sums cross-trader items without changing listed pri
  assert.equal(new Set(chosen.map(x=>x.sellerKsNumber)).size,2);
  assert.equal(collectionTotals(chosen).byDestination.agreement.subtotal.KES,700000);
  assert.match(selectionToKs001(chosen,'agreement'),/Store B/);
- assert.match(layout,/collectOffer\(storeSelected,offer,'agreement',uiOnlyPreview\|\|!signedIn\)/);
+ assert.match(layout,/collectOffer\(storeSelected,offer,'agreement',storeReviewRoute\)/);
 });
 test('real expanded Store and example catalogue accept deliberate external navigation',()=>{
  assert.match(real,/externalNavigation\?: StoreBrowserTarget\|null/);

@@ -24,7 +24,9 @@ test('Store search stays truthful to current API filters', () => {
   assert.match(view, /category: trimmed/);
   assert.match(view, /location: trimmed/);
   assert.match(view, /PRODUCT.*SERVICE.*CAPACITY/s);
-  assert.match(home, /real Store filters and published offers/);
+  assert.match(experience, /offers=\{state\.search\.status === 'ready' \? state\.search\.data\.map/);
+  assert.match(controller, /gateway\.search\(params\)/);
+  assert.match(controller, /searchResultsView\(page, trustedMediaOrigin\)/);
   assert.doesNotMatch(view, /fullText|semanticSearch|vectorSearch/);
 });
 
@@ -90,10 +92,16 @@ test('Business Store representation is re-confirmed before management', () => {
   assert.match(experience, /enterBusinessManagement/);
 });
 
-test('KS001 is contextual and cannot become Store authority', () => {
+test('KS001 is contextual and cannot become Store authority', async () => {
   assert.match(home, /Ask KS001 about what you need/);
   assert.match(management, /Ask KS001 about my Store/);
-  assert.match(experience, /Do not create an Agreement, select the provider automatically, or move money/);
+  assert.match(experience, /const question=storeOfferAssistTurn\(offer\)/);
+  assert.match(experience, /await onStageSelections\(question,'agreement'\)/);
+  const workspace = await readFile('src/features/living-workspace/Phase1LivingWorkspacePreview.tsx', 'utf8');
+  const prepare = workspace.slice(workspace.indexOf('const prepareEmbeddedStoreQuestion='), workspace.indexOf('const stageStoreVision='));
+  assert.match(prepare, /assertSessionCurrent\(session\.getScope\(\)\)/);
+  assert.match(prepare, /writeDraft\(id,text\)/);
+  assert.doesNotMatch(prepare, /\.send\(|createAgreement\(|\.confirmVersion\(|\.selectCommercialSource\(|\.reserve\(|\.fund\(/);
   assert.match(experience, /Only suggest things SecurePay can actually verify/);
 });
 

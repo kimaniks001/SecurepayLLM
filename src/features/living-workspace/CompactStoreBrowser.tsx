@@ -3,7 +3,7 @@ import { ArrowLeft, Camera, ChevronRight, MapPin, Search, ShoppingCart, Store, B
 import type { StoreOffer } from '../../types';
 import type { StoreGateway } from '../../api/securepay/store';
 import { storeIdentityView, storeOffersView, searchResultsView, type StoreSearchResult } from '../../api/securepay/store/adapters';
-import { demoStores, getOffersByStore, getStoreById, searchOffers } from '../../storeData';
+import type { StoreReviewCatalogue } from './StoreReviewContent';
 import type { SelectionItem } from '../store/shopSelection.mjs';
 
 export type StoreBrowserState={
@@ -29,7 +29,7 @@ type Props={
   onBrowserChange:(next:StoreBrowserState)=>void;
   gateway?:ReadGateway;
   trustedMediaOrigin?:string|null;
-  example:boolean;
+  reviewCatalogue?:StoreReviewCatalogue;
   selection:SelectionItem[];
   onAddCart:(offer:StoreOffer)=>void;
   onSaveVision:(offer:StoreOffer)=>void;
@@ -58,7 +58,7 @@ function sortAreaFirst<T extends {area:string}>(items:T[],area:string){
  * Agreement, money rail or competing cart. All those authorities are in the
  * existing Living Workspace. A View operation alone changes the middle display. */
 export function CompactStoreBrowser({
-  browser,onBrowserChange,gateway,trustedMediaOrigin=null,example,selection,
+  browser,onBrowserChange,gateway,trustedMediaOrigin=null,reviewCatalogue,selection,
   onAddCart,onSaveVision,onDiscuss,onDiscussCart,onExpand,onPhotoSearch,onManage,
 }:Props) {
   const [results,setResults]=useState<StoreOffer[]>([]);
@@ -69,20 +69,21 @@ export function CompactStoreBrowser({
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
   const [working,setWorking]=useState(false);
+  const example = Boolean(reviewCatalogue);
   const cart=selection.filter(item=>item.destination==='agreement');
   const cartQuantity=cart.reduce((n,item)=>n+item.quantity,0);
   const change=(partial:Partial<StoreBrowserState>)=>onBrowserChange({...browser,...partial});
   useEffect(()=>{
-    if(example){
+    if(reviewCatalogue){
       setStatus('ready');
-      const offers=searchOffers(browser.submitted);
+      const offers=reviewCatalogue.search(browser.submitted).filter(offer=>offer.lifecycle==='published');
       setResults(offers);
-      setResultStoreAreas(Object.fromEntries(demoStores.map(store=>[store.id,store.serviceAreas.join(', ')])));
+      setResultStoreAreas(Object.fromEntries(reviewCatalogue.stores.map(store=>[store.id,store.serviceAreas.join(', ')])));
       return;
     }
-    if(!gateway){setStatus('error');setError('The SecurePay Store search is not connected.');return;}
+    if(!gateway){setResults([]);setResultStoreAreas({});setStatus('error');setError('The SecurePay Store search is not connected.');return;}
     let alive=true;
-    setStatus('loading');setError('');
+    setResults([]);setResultStoreAreas({});setStatus('loading');setError('');
     // The API's category parameter matches offer title OR description. A
     // location filter is applied separately, so it must never remove every
     // eligible nonlocal supplier from discovery by default.
@@ -102,27 +103,28 @@ export function CompactStoreBrowser({
       if(alive){setStatus('error');setError('Could not load published Store offers. Please try again.');}
     });
     return()=>{alive=false;};
-  },[gateway,trustedMediaOrigin,example,browser.submitted]);
+  },[gateway,trustedMediaOrigin,reviewCatalogue,browser.submitted]);
   useEffect(()=>{
     if(!browser.selectedStoreKs){setStoreOffers(null);setStoreName('');return;}
-    if(example){
-      const store=getStoreById(browser.selectedStoreKs);
-      setStoreOffers(store?getOffersByStore(store.id).filter(offer=>offer.lifecycle==='published'):[]);
+    if(reviewCatalogue){
+      const store=reviewCatalogue.store(browser.selectedStoreKs);
+      setStoreOffers(store?reviewCatalogue.offersFor(store.id).filter(offer=>offer.lifecycle==='published'):[]);
       setStoreName(store?.name||'Example Store');return;
     }
-    if(!gateway)return;
+    if(!gateway){setStoreName('');setStoreOffers([]);return;}
     let alive=true;
-    setStoreOffers(null);setError('');
+    setStoreName('');setStoreOffers(null);setError('');
     void gateway.store(browser.selectedStoreKs).then(response=>{
       if(!alive)return;
+      if(response.canonicalKsNumber !== browser.selectedStoreKs) throw new Error('Store identity did not match the requested record');
       setStoreName(storeIdentityView(response).name);
       setStoreOffers(storeOffersView(response,trustedMediaOrigin).filter(offer=>offer.lifecycle==='published'));
     }).catch(()=>{if(alive){setStoreOffers([]);setError('This Store could not be opened. Try another Store.');}});
     return()=>{alive=false;};
-  },[browser.selectedStoreKs,example,gateway,trustedMediaOrigin]);
+  },[browser.selectedStoreKs,reviewCatalogue,gateway,trustedMediaOrigin]);
 
   const sellers=useMemo(()=>{
-    if(example) return sortAreaFirst(demoStores.map(store=>({
+    if(reviewCatalogue) return sortAreaFirst(reviewCatalogue.stores.map(store=>({
       id:store.id,name:store.name,area:store.serviceAreas.join(', '),
       count:results.filter(item=>item.storeId===store.id).length,
     })).filter(store=>store.count>0),browser.location);
@@ -133,12 +135,14 @@ export function CompactStoreBrowser({
       else map.set(item.storeId,{id:item.storeId,name:item.storeName,area:resultStoreAreas[item.storeId]||'',count:1});
     }
     return sortAreaFirst([...map.values()],browser.location);
-  },[example,results,resultStoreAreas,browser.location]);
+  },[reviewCatalogue,results,resultStoreAreas,browser.location]);
 
-  const shownOffers=browser.selectedStoreKs?(storeOffers||[]):results;
-  const sortedOffers=useMemo(()=>sortAreaFirst(shownOffers.map(offer=>({
-    offer,area:resultStoreAreas[offer.storeId]||offer.serviceArea||'',
-  })),browser.location).map(row=>row.offer),[shownOffers,browser.location,resultStoreAreas]);
+  const sortedOffers=useMemo(()=>{
+    const shownOffers=browser.selectedStoreKs ? (storeOffers ?? []) : results;
+    return sortAreaFirst(shownOffers.map(offer=>({
+      offer,area:resultStoreAreas[offer.storeId]||offer.serviceArea||'',
+    })),browser.location).map(row=>row.offer);
+  },[browser.selectedStoreKs,storeOffers,results,browser.location,resultStoreAreas]);
 
   function searchSubmit(event:FormEvent){event.preventDefault();change({submitted:browser.query.trim(),selectedStoreKs:null,tab:browser.query.trim()?'items':'stores'});}
   const action=(fn:()=>void,label:string)=>{

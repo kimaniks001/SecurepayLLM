@@ -16,7 +16,7 @@ test('approved three-panel shell and original authoritative controllers stay int
  assert.match(shell,/PreviewWorkBoard notes=\{activePreviewNotes\}/);
  assert.match(shell,/createAgentController\(gateway/);
  assert.match(shell,/createFormationController\(gateway\)/);
- assert.match(shell,/onLocalProposal=\{uiOnlyPreview&&mode==='work'/);
+ assert.match(shell,/onLocalProposal=\{storeReviewRoute&&mode==='work'/);
  assert.match(shell,/data-phase4-journeys/);
  assert.doesNotMatch(shell,/createSecondAgentController|new AgreementEngine/);
 });

@@ -88,8 +88,12 @@ test('C. No source file anywhere writes to localStorage/sessionStorage, and no s
     // Public Experience Convergence Phase 3 (human decision, Phase 1 contract §5) -- exactly ONE module may
     // keep ONE tab-scoped record in sessionStorage: the anonymous conversation continuity record. Never
     // localStorage, anywhere.
-    if (/localStorage/.test(contents)) storageOffenders.push(file);
-    else if (/sessionStorage/.test(contents) && file !== 'src/api/securepay/agent/continuity.ts') storageOffenders.push(file);
+    const legacyCleanup = file === 'src/features/living-workspace/retireRehearsalStorage.ts';
+    const storageCode = legacyCleanup
+      ? contents.replace("window.sessionStorage.removeItem('securepay-gate3-human-journeys-preview-v1');", '')
+      : contents;
+    if (/localStorage/.test(storageCode)) storageOffenders.push(file);
+    else if (/sessionStorage/.test(storageCode) && file !== 'src/api/securepay/agent/continuity.ts') storageOffenders.push(file);
     if (/URLSearchParams/.test(contents) && /(token|secret|password|otp|clientId|signingSecret|secureCode)/i.test(contents)) {
       // URLSearchParams is legitimately used elsewhere (e.g. Projects' ownerKsNumber/active/query
       // filters) -- only flag a file that ALSO mentions a token-shaped identifier near it.

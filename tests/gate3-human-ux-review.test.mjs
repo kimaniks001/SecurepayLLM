@@ -9,7 +9,9 @@ const runtime = read('src/RuntimeApp.tsx');
 test('human journey UI is restricted to a preview host and does not replace the live workspace', () => {
   assert.match(runtime, /human-journeys/);
   assert.match(runtime, /window\.location\.hostname\.endsWith\('\.vercel\.app'\)/);
-  assert.match(runtime, /return <HumanJourneysExperience \/>/);
+  assert.match(runtime, /VITE_SECUREPAY_STORE_REVIEW === 'true'/);
+  assert.match(runtime, /<StoreReviewEntry key=\{reviewPage \+ workspaceSessionEpoch\}/);
+  assert.match(read('src/review/StoreReviewEntry.tsx'), /page === 'human-journeys'\) return <HumanJourneysExperience/);
   assert.match(runtime, /if \(phase1Preview\) return <Phase1LivingWorkspacePreview/);
   assert.match(human, /No live AI, real Store publication, Agreement acceptance or Money movement/);
   assert.doesNotMatch(human, /\bgateway\.(?:submitTurn|saveBuild|createAgreement|fund|settle|release)\(/);
@@ -23,7 +25,10 @@ test('five independent human work examples keep drafts, sources, milestones and 
   assert.match(human, /setWorks\(prev=>\(\{\.\.\.prev,\[id\]:change\(prev\[id\]\)\}\)\)/);
   assert.match(human, /update\(workId,w=>\(\{\.\.\.w,cart:items\}\)\)/);
   assert.match(human, /setWorkId\(id\);setMiddle\('chat'\)/);
-  assert.match(human, /sessionStorage\.setItem\(STORAGE_KEY/);
+  assert.match(human, /useState<Record<WorkId,Work>>\(initialWorks\)/);
+  assert.doesNotMatch(human, /sessionStorage|localStorage|indexedDB/);
+  assert.match(human, /if\(!event\.persisted\)return;/);
+  assert.match(runtime, /key=\{reviewPage \+ workspaceSessionEpoch\}/);
   assert.match(human, /Nothing is uploaded or independently checked/);
 });
 

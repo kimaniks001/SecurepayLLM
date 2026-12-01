@@ -9,16 +9,16 @@ const store = read('src/features/store/StoreExperience.tsx');
 const runtime = read('src/RuntimeApp.tsx');
 
 test('Day 5: live workspace defaults to real Store offers; demos must be explicitly selected', () => {
-  assert.match(tool, /const \[showSamples,setShowSamples\]=useState\(Boolean\(onLocalProposal\)\);/);
+  assert.match(tool, /const showSamples=Boolean\(StoreDemoExperience\)&&sampleSelected;/);
   assert.doesNotMatch(tool, /Boolean\(onLocalProposal\)\|\|!initialServiceQuery/);
   assert.match(tool, /onClick=\{\(\)=>setShowSamples\(true\)\}/);
   assert.match(tool, /onClick=\{\(\)=>setShowSamples\(false\)\}/);
-  assert.match(tool, /showSamples\?<StoreDemoExperience/);
+  assert.match(tool, /showSamples&&StoreDemoExperience\?<StoreDemoExperience/);
   assert.match(tool, /Find real offers/);
 });
 
 test('Day 5: local-only preview can use examples but a live gateway can read actual Stores', () => {
-  assert.match(shell, /onLocalProposal=\{uiOnlyPreview&&mode==='work'\?/);
+  assert.match(shell, /onLocalProposal=\{storeReviewRoute&&mode==='work'\?/);
   assert.match(shell, /gateways=\{workspaceGateways\} signedIn=\{signedIn&&!mockSignedIn\}/);
   assert.match(tool, /gateways\.stores\.search\(/);
   assert.match(tool, /gateways\.stores\.myOffers\(\)/);
