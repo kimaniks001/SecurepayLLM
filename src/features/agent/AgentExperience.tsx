@@ -23,6 +23,7 @@ import { UnderstoodTruthSections } from '../../components/UnderstoodTruthSection
 import { StatusNotice } from '../../components/dna/StatusNotice';
 import type { AgentComponentView } from '../../api/securepay/agent/adapters';
 import type { InstrumentPromptView } from '../../api/securepay/agent/instruments';
+import { assertSessionCurrent } from '../../api/securepay/http';
 import type { AgentGateway } from '../../api/securepay/agent';
 import type { AgreementGateway } from '../../api/securepay/agreements';
 import type { MoneyGateway } from '../../api/securepay/money';
@@ -782,6 +783,7 @@ function AgentExperienceRouter({ publicShell, gateway, agreementGateway, moneyGa
         // P0: the Store entry must not replace the signed-in KS001 masterpiece
         // with a second Store application shell. Save any current canonical
         // work first, then enter the same authorised conversation in My Work.
+        const scope=session.getScope();
         const existing=controller.getSnapshot();
         if (existing.busy || existing.pending || readDraft(existing.conversationId??undefined).trim()) {
           setNotice('Finish or clear your unsent KS001 message before switching into Digital Stores.');
@@ -792,8 +794,10 @@ function AgentExperienceRouter({ publicShell, gateway, agreementGateway, moneyGa
             const saved=await gateway.saveBuild(existing.conversationId);
             if(saved.conversationId!==existing.conversationId || !saved.savedBuildId)
               throw new Error('SecurePay did not confirm your current work was saved.');
+            assertSessionCurrent(scope);
             storeLivingWorkspaceEntry(existing.conversationId);
           }
+          assertSessionCurrent(scope);
           window.location.hash='#/store';
         })().catch(()=>setNotice('Your current KS001 work could not be saved. You have not left this conversation.'));
         return;

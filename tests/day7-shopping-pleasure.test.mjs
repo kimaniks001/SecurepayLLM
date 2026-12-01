@@ -22,11 +22,12 @@ test('shopping leads with good discovery, not tool machinery or signup friction'
 });
 
 test('a familiar left Store expands only on View and preserves KS001 in the original middle',()=>{
- assert.match(parent,/const \[storeFocus, setStoreFocus\] = useState\(false\)/);
+ assert.match(parent,/const \[storeOpen, setStoreOpen\] = useState\(initialStoreOpen\)/);
  assert.match(parent,/<CompactStoreBrowser/);
  assert.match(parent,/data-store-ks001-original-conversation/);
  assert.match(parent,/data-store-expanded-middle/);
- assert.match(parent,/const expandCompactStore=/);
+ assert.match(parent,/const expandCompactStore=[\s\S]*?setStoreOpen\(true\)/);
+ assert.match(parent,/onExpand=\{expandCompactStore\}/);
  assert.match(parent,/Back to KS001/);
  assert.match(parent,/<StoreExperience/);
  assert.match(parent,/<LiveKs001Session/);

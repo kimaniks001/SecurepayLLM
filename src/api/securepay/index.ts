@@ -1,5 +1,5 @@
 import { apiBaseUrl } from '../../config/securepay';
-import { createHttpClient, type AccessTokenProvider } from './http';
+import { createHttpClient, type AccessTokenProvider, type SessionScopeProvider } from './http';
 import { createAgentGateway } from './agent';
 import { createAuthGateway } from './auth';
 import { createAgreementGateway } from './agreements';
@@ -39,9 +39,9 @@ import { createDeveloperGateway } from './developer';
 import { createMoneySnapshotGateway } from './money-snapshot';
 import { createFinancialInstitutionsGateway } from './financial-institutions';
 import { createSkillsInstituteGateway } from './skills-institute';
-export function createSecurePayApi(baseUrl: string | undefined, getAccessToken: AccessTokenProvider, fetcher?: typeof fetch) {
+export function createSecurePayApi(baseUrl: string | undefined, getAccessToken: AccessTokenProvider, fetcher?: typeof fetch, getSessionScope?: SessionScopeProvider) {
   const validatedBaseUrl = apiBaseUrl(baseUrl);
-  const http = createHttpClient(validatedBaseUrl, getAccessToken, fetcher);
+  const http = createHttpClient(validatedBaseUrl, getAccessToken, fetcher, undefined, getSessionScope);
   return {
     financialInstitutions: createFinancialInstitutionsGateway(http),
     skillsInstitute: createSkillsInstituteGateway(http),

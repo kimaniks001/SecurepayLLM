@@ -2028,3 +2028,9 @@ FRONTEND_COMPOSITION_ONLY: The approved embedded Store/KS001 layout is retained.
 FRONTEND_COMPOSITION_ONLY: The original three-panel preview now discards private panel state and pending Workspace record hints when the signed-in session snapshot changes. Agreement, Dream and Circle entry IDs are one-shot and expire after one minute. Their destination services still decide access. The session store exposes no stable identity, so token refresh also clears this local state. Protected preview and canonical gateway selection remain as reviewed.
 
 The disconnected browser exercise uses synthetic account and conversation data. Authenticated staging, model responses, commercial execution and D1–D6 certification remain held.
+
+### W33 Workspace identity and offline recovery — 30 November 2026
+
+FRONTEND_COMPOSITION_ONLY: The tab uses the same in-memory session store, with a lifetime that changes on fresh authentication and sign-out. Only the existing canonical refresh endpoint can renew tokens in that lifetime. Retired Workspace clients cannot issue new requests or apply old protected results across the boundary. Renewal keeps the selected tool and unsent draft. Replacement clears the prior signed-in Workspace, browser-memory hints and unsent drafts. Existing navigation expiry remains provisional and has no server side effects.
+
+Same-origin static font faces ship with their SIL Open Font License notices. When building with `VITE_SECUREPAY_OFFLINE_PACKAGE=true`, the sample catalogue uses its existing image-unavailable state. Connected samples keep the existing photographs behind the preview paths. The origin and usage rights of those external photographs, the optional review's tab-storage behavior, authenticated integration, production and D1–D6 remain under review.

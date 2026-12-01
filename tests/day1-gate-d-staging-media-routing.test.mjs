@@ -12,7 +12,7 @@ test('Gate D media does not tunnel private bytes through the existing JSON-only 
   assert.match(relay, /JSON request required/);
   assert.match(relay, /MAX_REQUEST_BYTES = 16 \* 1024/);
   assert.match(transport, /createStagingEvidenceGateway/);
-  assert.match(transport, /createHttpClient\(origin, getAccessToken, stagingFetch\)/);
+  assert.match(transport, /createHttpClient\(origin, getAccessToken, stagingFetch, undefined, getSessionScope\)/);
   assert.match(transport, /return fetch\(url.href, \{ \.\.\.init, credentials: 'omit'/);
   assert.match(screen, /<AgreementMediaEvidence gateway=\{gateways\.media\}/);
   assert.doesNotMatch(screen, /<AgreementMediaEvidence gateway=\{gateways\.agreements\}/);
@@ -24,7 +24,7 @@ test('staging media transport is strict, production denied, and evidence feature
   assert.match(transport, /permittedGet\.test\(url\.pathname\)/);
   assert.match(transport, /permittedPost\.test\(url\.pathname\)/);
   assert.match(transport, /url\.search === ''/);
-  assert.match(transport, /createAgreementGateway\(createHttpClient\(origin, getAccessToken, stagingFetch\)\)/);
+  assert.match(transport, /createAgreementGateway\(createHttpClient\(origin, getAccessToken, stagingFetch, undefined, getSessionScope\)\)/);
   assert.match(screen, /mediaStagingReady && gateways\?\.media/);
   assert.match(screen, /Private media needs the isolated, verified API staging integration first/);
 });

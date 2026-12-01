@@ -215,7 +215,7 @@ test('signed-out requests for private areas go to Sign in, never to a dead-end "
   assert.match(agent, /const requestSignIn = \(intent: AppView\) => \{ setHome\(true\); signInRoute\.open\(intent\); \};/);
   assert.match(agent, /if \(signInRoute\.active && !signedIn\)[\s\S]*<SignInExperience/);
   // After sign-in, leave the route and continue to the requested area.
-  assert.match(agent, /const intent = signInRoute\.close\(\);\s*if \(intent\) navigateTo\(intent\);/);
+  assert.match(agent, /const intent = signInRoute\.close\(\);[\s\S]*?if \(hasFirstStoreOffer\(\)\) \{ navigateTo\('store'\); return; \}\s*if \(intent\) navigateTo\(intent\);/);
 });
 test('Activation stays a signed-in destination and is untouched', async () => {
   const runtime = await readFile('src/RuntimeApp.tsx', 'utf8');

@@ -62,7 +62,7 @@ test('Phase 7: live Work bridge uses canonical conversation authority without fa
  assert.ok(!live.includes('Dream Companion'));
  assert.match(shell,/liveStarted && gateway/);
  assert.match(shell,/setLiveStarted\(true\)/);
- assert.match(app,/gateway=\{onPreviewHost \? previewAgentGateway : agentGateway\}/);
+ assert.match(app,/gateway=\{onPreviewHost \? previewAgentGateway : workspace\.agentGateway\}/);
 });
 
 test('Phase 7: preview relay never becomes a generic cross-origin API gateway', async()=>{
@@ -94,7 +94,7 @@ test('Phase 7: preview browser uses same-origin relay rather than production COR
  const gateway=source('src/features/living-workspace/previewAgentGateway.ts');
  assert.match(gateway,/api\/preview-agent\?path=/);
  assert.match(gateway,/credentials: 'same-origin'/);
- assert.match(app,/gateway=\{onPreviewHost \? previewAgentGateway : agentGateway\}/);
+ assert.match(app,/gateway=\{onPreviewHost \? previewAgentGateway : workspace\.agentGateway\}/);
 });
 
 test('Phase 7: My Work and KS001 share one canonical conversation and formation',()=>{
@@ -188,7 +188,7 @@ test('Structural workspace: real private records use the existing SecurePay sess
  assert.match(continuity,/savedRecord\.conversationId!==item\.conversationId/);
  assert.match(shell,/liveController\.resumeConversation\(conversationId\)/);
  assert.match(runtime,/workspaceGateways=\{onPreviewHost \? previewWorkspaceGateways : liveWorkspaceGateways\}/);
- assert.match(runtime,/identityStagingReady=\{identityStagingReady\} session=\{session\}/);
+ assert.match(runtime,/identityStagingReady=\{identityStagingReady\} session=\{workspace\.scopedSession\}/);
  assert.match(adapter,/createAuthGateway\(http\)/);
  assert.match(adapter,/createAgentGateway\(http\)/);
  assert.match(adapter,/createVisionDreamGateway\(http\)/);
@@ -256,7 +256,9 @@ test('Structural S2: Dream, Circle and Agreement IDs enter only canonical experi
  assert.match(dreamScreen,/controller\.openOwnedById\(id\)/);
  assert.match(community,/controller\.openCircle\(circleId\)/);
  const runtime=source('src/RuntimeApp.tsx');
- assert.match(runtime,/if \(previousWorkspaceSession\.status === 'signed-in'\) clearPrivateWorkspaceEntries\(\)/);
+ assert.match(runtime,/if \(next === observedScope\) return;\s*if \(hadPrivateSession\) \{\s*clearPrivateWorkspaceEntries\(\)/);
+ assert.match(runtime,/const scopedSession = bindSessionScope\(session, scope\)/);
+ assert.match(runtime,/createWorkspaceClients\(scope, onPreviewHost\), \[scope, onPreviewHost\]/);
  const js=ts.transpileModule(bridge,{compilerOptions:{module:ts.ModuleKind.ESNext}}).outputText;
  const intent=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
  const targets=[

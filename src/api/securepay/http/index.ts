@@ -26,13 +26,20 @@ export interface RequestOptions {
 }
 export interface HttpClient { request<T>(path: string, options?: RequestOptions): Promise<T> }
 export type AccessTokenProvider = () => string | null;
+export type SessionScopeProvider = () => AbortSignal;
+
+export function assertSessionCurrent(scope?: AbortSignal): void {
+  if (scope?.aborted) throw new ApiError('aborted', 'The SecurePay session changed. Review the action before trying again.', null, 'SESSION_CHANGED');
+}
 
 /** No retries, token persistence, logging, or fixture imports. Idempotency belongs to each endpoint's body. */
-export function createHttpClient(baseUrl: string, getAccessToken: AccessTokenProvider, fetcher: typeof fetch = fetch, timeoutMs = 15000): HttpClient {
+export function createHttpClient(baseUrl: string, getAccessToken: AccessTokenProvider, fetcher: typeof fetch = fetch, timeoutMs = 15000, getSessionScope?: SessionScopeProvider): HttpClient {
   const validatedBaseUrl = apiBaseUrl(baseUrl);
   return {
     async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
       if (!path.startsWith('/api/') || path.includes('..') || path.includes('\\')) throw new Error('Invalid API path');
+      const scope = getSessionScope?.();
+      assertSessionCurrent(scope);
       const headers = new Headers({ Accept: options.responseKind === 'blob' ? 'application/octet-stream' : 'application/json' });
       const token = options.auth === 'none' ? null : getAccessToken();
       if (options.auth === 'required' && !token) throw new ApiError('http', 'Authentication required', 401, 'AUTHENTICATION_REQUIRED');
@@ -48,15 +55,18 @@ export function createHttpClient(baseUrl: string, getAccessToken: AccessTokenPro
       let timedOut = false;
       const abort = () => controller.abort();
       options.signal?.addEventListener('abort', abort, { once: true });
+      scope?.addEventListener('abort', abort, { once: true });
       if (options.signal?.aborted) abort();
       const timer = setTimeout(() => { timedOut = true; controller.abort(); }, options.timeoutMs ?? timeoutMs);
       let status: number | null = null;
       try {
+        assertSessionCurrent(scope);
         const response = await fetcher(`${validatedBaseUrl}${path}`, {
           method: options.method ?? 'GET', headers,
           body: options.body === undefined ? undefined : isFormData ? (options.body as FormData) : JSON.stringify(options.body),
           signal: controller.signal, credentials: 'omit', cache: 'no-store', redirect: 'error',
         });
+        assertSessionCurrent(scope);
         status = response.status;
         // Private authenticated evidence media must not be interpreted as JSON.
         // Enforce size even if a server or proxy reports an incorrect content length.
@@ -66,12 +76,14 @@ export function createHttpClient(baseUrl: string, getAccessToken: AccessTokenPro
             throw new ApiError('invalid-response', 'Evidence file exceeded the safe viewer limit', status);
           }
           const blob = await response.blob();
+          assertSessionCurrent(scope);
           if (blob.size > 12 * 1024 * 1024) {
             throw new ApiError('invalid-response', 'Evidence file exceeded the safe viewer limit', status);
           }
           return blob as T;
         }
         const text = await response.text();
+        assertSessionCurrent(scope);
         let data: unknown;
         try { data = text ? JSON.parse(text, (_key, value: unknown) => {
           if (typeof value === 'number' && (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value)))) {
@@ -88,6 +100,7 @@ export function createHttpClient(baseUrl: string, getAccessToken: AccessTokenPro
         if (!text && status !== 204) throw new ApiError('invalid-response', 'Empty API response', status);
         return data as T;
       } catch (error) {
+        assertSessionCurrent(scope);
         if (error instanceof ApiError) throw error;
         if (timedOut) throw new ApiError('timeout', 'SecurePay request timed out', status);
         if (controller.signal.aborted) throw new ApiError('aborted', 'Request cancelled', status);
@@ -95,6 +108,7 @@ export function createHttpClient(baseUrl: string, getAccessToken: AccessTokenPro
       } finally {
         clearTimeout(timer);
         options.signal?.removeEventListener('abort', abort);
+        scope?.removeEventListener('abort', abort);
       }
     },
   };

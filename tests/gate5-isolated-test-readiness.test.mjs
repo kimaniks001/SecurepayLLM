@@ -53,7 +53,7 @@ test('real media label and declared place/entrance travel through the actual API
 
 test('the live route remains on a non-Vercel isolated staging host, not the sample-only UI',()=>{
   assert.match(runtime,/const onPreviewHost = typeof window !== 'undefined' && window\.location\.hostname\.endsWith\('\.vercel\.app'\)/);
-  assert.match(runtime,/gateway=\{onPreviewHost \? previewAgentGateway : agentGateway\}/);
+  assert.match(runtime,/gateway=\{onPreviewHost \? previewAgentGateway : workspace\.agentGateway\}/);
   assert.match(runtime,/if \(phase1Preview\) return <Phase1LivingWorkspacePreview/);
   assert.match(runtime,/return <HumanJourneysExperience \/>/);
 });

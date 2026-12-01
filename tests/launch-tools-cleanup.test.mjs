@@ -25,7 +25,7 @@ test('Tool picker opens from Add and mobile Tools rather than reopening the last
   assert.match(shell, /onClick=\{openToolPicker\}/);
   assert.match(shell, /aria-label="Workspace tool rail"/);
   assert.match(shell, /aria-label=\{toolsOpen\?'Collapse tool shelf':'Expand tool shelf'\}/);
-  assert.match(shell, /id==='tools'\?openToolPicker\(\):setScreen\(id\)/);
+  assert.match(shell, /id==='tools'\?openToolPicker\(\):\(id==='result'&&setShowSavedWork\(false\),setScreen\(id\)\)/);
   assert.match(shell, /aria-label="Choose a tool"/);
 });
 
@@ -59,7 +59,7 @@ test('KS001 suggestions do not send holders into nonexistent tools', () => {
 
 test('Launch cleanup preserves existing provider, Agreement and money boundaries', () => {
   assert.match(shell, /activeTool==='Money'\?<UnifiedMoneyTool/);
-  assert.match(shell, /activeTool==='Stores'\?<StoresTool/);
+  assert.match(shell, /activeTool==='Stores'\?<\>[\s\S]*?<CompactStoreBrowser[\s\S]*?<StoresTool/);
   assert.match(shell, /activeTool==='Quick Assist'\?<QuickSupportPanel/);
   assert.match(store, /id:'contract',label:'Quick Contract'/);
   assert.match(quick, /No booking or payment is made/);

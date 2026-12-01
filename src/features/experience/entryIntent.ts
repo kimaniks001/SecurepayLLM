@@ -163,7 +163,7 @@ export function authorisedResumedConversation(
 
 /**
  * One-shot, tab-memory only handoff for a trader who describes an offer before
- * obtaining a KS Number. No cookie, URL, localStorage or server write.
+ * obtaining a KS Number. No cookie, URL, browser storage or server write.
  * The user must review and explicitly submit the draft AFTER signing in.
  * This is intentionally lost if the tab is fully closed.
  */
@@ -211,9 +211,9 @@ export function consumeWorkspaceStoreOfferEntry(): {canonicalKsNumber:string;off
 
 /** Discard identity-scoped, tab-memory hints before a replacement session is rendered. */
 export function clearPrivateWorkspaceEntries(): void {
-  if ((pendingView === 'agreement-detail' && pendingAgreementId) ||
-      (pendingView === 'vision-board' && pendingDreamId) ||
-      (pendingView === 'community' && (pendingCircleId || pendingCommunityObjectId))) pendingView = null;
+  pendingView = null;
+  pendingKs001Message = null;
+  firstStoreOffer = null;
   pendingAgreementId = null;
   pendingDreamId = null;
   pendingCircleId = null;

@@ -40,8 +40,8 @@ test('KS001 presents area-appropriate human guidance without claiming new model 
   for(const role of ['Agreement Maker','Dream Companion','Circle Facilitator','Community Guide'])
     assert.ok(persona.includes("'"+role+"'"),role);
   assert.match(persona,/UI guidance\. This is NOT a substitute/);
-  assert.match(workspace,/\{areaLabels\[mode\]\} · \{persona\.label\}/);
-  assert.match(workspace,/\{persona\.opening\}/);
+  assert.match(workspace,/areaLabels\[mode\]\+' · '\+persona\.label/);
+  assert.match(workspace,/opening=\{persona\.opening\}/);
   // Gate 5B shows the owner-approved boundary and next step in the actual
   // right-hand panel; model-side persona guidance remains untouched.
   const purpose=read('src/features/living-workspace/workspacePurpose.ts');

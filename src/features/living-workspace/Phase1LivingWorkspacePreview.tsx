@@ -16,6 +16,7 @@ import { SelectedWorkspaceRecord } from './SelectedWorkspaceRecord';
 import type { AgreementDetailResponse } from '../../api/securepay/agreements/dto';
 import type { PreviewWorkspaceGateways } from './previewWorkspaceGateways';
 import type { SessionStore } from '../../api/securepay/session';
+import { assertSessionCurrent } from '../../api/securepay/http';
 import { ensureFreshSession } from '../../api/securepay/session';
 import type { FairTradeExaminationDto } from '../../api/securepay/agent/dto';
 import { LiveWorkResultPanel } from './LiveWorkResultPanel';
@@ -52,7 +53,7 @@ import { WorkspaceWelcome } from './WorkspaceWelcome';
 import { WorkspacePurposeGuide } from './WorkspacePurposeGuide';
 import { useCallback, useEffect, useState, useSyncExternalStore, useRef, type SetStateAction } from 'react';
 import securepayWordmark from '../../assets/brand/securepay/securepay-wordmark-horizontal.png';
-import { ArrowLeft, CalendarDays, Camera, FileText, Lightbulb, MapPin, MessageCircle, Plus, Store, UserRoundPlus, Wallet, X, BedDouble, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Maximize2, Minimize2 } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Camera, FileText, Lightbulb, MapPin, MessageCircle, Plus, Store, UserRoundPlus, Wallet, X, BedDouble, PanelLeftClose, PanelLeftOpen, Pin, PinOff } from 'lucide-react';
 
 type Mode = 'work' | 'vision' | 'circle' | 'community';
 type Screen = 'chat' | 'result' | 'tools';
@@ -155,7 +156,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
   const [openedAgreementId,setOpenedAgreementId]=useState<string|null>(null);
   const [dreamUnsaved,setDreamUnsaved]=useState(false);
   const noteUnsaved=useCallback((dirty:boolean)=>setDreamUnsaved(dirty),[]);
-  const mayLeaveDream=()=>!dreamUnsaved || window.confirm('Your Dream has changes that have not been confirmed saved. Leave without saving?');
+  const mayLeaveDream=useCallback(()=>!dreamUnsaved || window.confirm('Your Dream has changes that have not been confirmed saved. Leave without saving?'),[dreamUnsaved]);
   const backToWorkspace=()=>{
     if(!mayLeaveDream())return;
     setEditingDreamId(null);setWorkingCircleId(null);setDreamUnsaved(false);
@@ -178,7 +179,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
     };
     window.addEventListener('hashchange',sync);
     return ()=>window.removeEventListener('hashchange',sync);
-  },[mode,dreamUnsaved]);
+  },[mode,mayLeaveDream]);
   const chooseMode=(next:Mode)=>{
     if(next!==mode && !mayLeaveDream())return;
     if(next!=='work')setOpenedAgreementId(null);
@@ -201,6 +202,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
   const workActionLock=useRef(false);
   // Opening composer text has no conversationId yet and cannot live in keyed drafts.
   const openingComposerText=useRef('');
+  const updateUnsentComposer = useCallback((text:string)=>{openingComposerText.current=text;},[]);
   useEffect(()=>{
     const moneyHint=consumeWorkspaceMoneyReturn();
     const fromKs001=consumeLivingWorkspaceEntry();
@@ -393,17 +395,15 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
   },[signedIn]);
   // Shop in focus by default; the original three-panel shell stays mounted underneath.
   // The customer can switch to the compact workspace view without losing a draft.
-  const [storeFocus, setStoreFocus] = useState(false);
   // During shopping KS001 stays mounted but is visually tucked away until asked for.
   // This is a view choice only, never a second conversation or identity.
-  const [storeAssistantOpen, setStoreAssistantOpen] = useState(false);
   const [storeEverOpened, setStoreEverOpened] = useState(initialStoreOpen() || isStoreLayoutReviewRoute());
   const [storeHandoffBusy, setStoreHandoffBusy] = useState(false);
   const [storeHandoffError, setStoreHandoffError] = useState<string | null>(null);
   const storeTransitionLock = useRef(false);
   const storeReturnScreen = useRef<Screen>('chat');
   const closeEmbeddedStore = (target?: Screen) => {
-    setStoreOpen(false);setStoreReviewRoute(false);setStoreHandoffError(null);setStoreFocus(true);setStoreAssistantOpen(false);
+    setStoreOpen(false);setStoreReviewRoute(false);setStoreHandoffError(null);
     setScreen(target ?? storeReturnScreen.current);
     // Close without unmounting the parent's KS001 controller or restoring a
     // stale Store URL on refresh (including the explicit visual-review route).
@@ -484,9 +484,9 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
     setToolSelected(false);
     setToolsOpen(true);
   }
-  function closeTool() {
+  const closeTool = useCallback(()=>{
     setSupportingFact(null);setToolsOpen(shelfPinned);setToolSelected(false);setScreen(previousScreen.current);
-  }
+  },[shelfPinned]);
   function toggleShelfPin() {
     const next=!shelfPinned;
     setShelfPinned(next);
@@ -500,7 +500,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
     };
     window.addEventListener('keydown',onEscape);
     return ()=>window.removeEventListener('keydown',onEscape);
-  },[toolsOpen,shelfPinned]);
+  },[toolsOpen,closeTool]);
   const returnToKs001=()=>{
     if(!mayLeaveDream())return false;
     // Only a signed-in, settled, server-owned conversation may be resumed.
@@ -555,6 +555,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
     await liveController.resumeConversation(started.conversationId);
     if(!authorisedResumedConversation(started.conversationId,liveController.getSnapshot()))
       throw new Error('The new conversation was not authorised.');
+    assertSessionCurrent(session.getScope());
     writeDraft(started.conversationId,'I am looking at Agreement '+reference+'. Help me understand what needs attention. Check my authority and the exact Agreement before using private facts or suggesting actions. No changes or payments are authorised by this question.');
     setOpenedAgreementId(null);setDraftRevision(x=>x+1);setLiveWork(true);setLiveStarted(true);setScreen('chat');
   };
@@ -592,6 +593,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
       id=created.conversationId;
     }
     if(readDraft(id).trim())throw new Error('Your KS001 composer already contains unsent work. Review it first.');
+    assertSessionCurrent(session.getScope());
     writeDraft(id,text);
     setLiveStarted(true);setLiveWork(true);setScreen('chat');setDraftRevision(n=>n+1);
     setReturnError('Your earlier local note is ready in KS001. Review it before sending. Images and attachments have not been uploaded.');
@@ -613,6 +615,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
       throw new Error('SecurePay could not reauthorise this new conversation.');
     if(readDraft(created.conversationId).trim())
       throw new Error('An unsent message already exists in the new conversation.');
+    assertSessionCurrent(session.getScope());
     writeDraft(created.conversationId,text);
     chooseMode('work');setDraftRevision(value=>value+1);setLiveStarted(true);setLiveWork(true);
   };
@@ -689,6 +692,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
         throw new Error('KS001 has not confirmed access to this conversation.');
       id=created.conversationId;
     }
+    assertSessionCurrent(session.getScope());
     writeDraft(id,text);
     setDraftRevision(n=>n+1);setLiveStarted(true);setLiveWork(true);
     if(mode!=='work')chooseMode('work');
@@ -727,6 +731,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
       // before any app-level navigation; Store tool itself never navigates.
       if(signedIn && gateway && liveController)
         await preserveCurrentWork(workServices());
+      assertSessionCurrent(session.getScope());
       closeEmbeddedStore('chat');
       if(liveConversationId)storeKs001ConversationReturn(liveConversationId);
       storeEntryView(view);
@@ -741,7 +746,6 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
   const expandCompactStore=(target:Omit<StoreBrowserTarget,'requestId'>)=>{
     storeNavigationSequence.current+=1;
     setStoreNavigation({...target,requestId:storeNavigationSequence.current});
-    setStoreFocus(false);
     setStoreReviewRoute(uiOnlyPreview||!signedIn);
     setStoreEverOpened(true);
     setStoreOpen(true);
@@ -1098,15 +1102,13 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
         className={`${storeOpen?'hidden':(screen==='chat'||toolsOpen?'flex md:flex':'hidden md:flex')} sp-brand-conversation min-w-0 min-h-[70dvh] flex-1 flex-col overflow-hidden rounded-2xl border border-cream-200 bg-white md:min-h-0`}>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cream-100 p-4"><div><p className="text-xs text-sand-600">{storeOpen?'Your shopping assistant':areaLabels[mode]+' · '+persona.label}</p><strong className="sp-type-display text-xl">KS001</strong></div><div className="flex flex-wrap gap-2">
-          {storeOpen && <button type="button" onClick={()=>setStoreAssistantOpen(false)}
-            className="min-h-10 rounded-xl border border-forest-200 bg-forest-50 px-3 text-xs font-semibold text-forest-800"
-            aria-label="Hide KS001 and keep shopping">Back to shop</button>}{mode==='work' && signedIn && workspaceGateways && <button type="button" data-day4-saved-work disabled={workActionBusy}
+          {mode==='work' && signedIn && workspaceGateways && <button type="button" data-day4-saved-work disabled={workActionBusy}
             onClick={()=>{setShowAgreementHub(false);setShowSavedWork(true);setScreen('result');}}
             className="inline-flex min-h-11 items-center rounded-xl border border-cream-200 px-3 text-sm font-semibold disabled:opacity-50">Saved Work</button>}
           {mode==='work' && <button type="button" disabled={workActionBusy} data-day4-mobile-agreement onClick={()=>{setShowAgreementHub(false);setShowSavedWork(false);setScreen('result');}}
             className="inline-flex min-h-11 items-center rounded-xl bg-cream-100 px-3 text-sm font-semibold md:hidden">Agreement</button>}
           {(!uiOnlyPreview || mode!=='work')&&<button type="button" onClick={openToolPicker} aria-label="Expand tool shelf" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-cream-100 px-4 text-sm font-semibold xl:hidden"><Plus size={18}/> Tools</button>}</div></div>
-        {liveStarted && gateway && !uiOnlyPreview && <div className={mode==='work' && liveWork && !showDraftReview && !openedAgreementId && !createdAgreementId?'flex min-h-0 flex-1 flex-col':'hidden'}><LiveKs001Session controller={liveController!} opening={persona.opening} draftRevision={draftRevision} navigationLocked={workActionBusy} onUnsentDraftChange={text=>{openingComposerText.current=text;}} onOpenTool={name=>openTool(name)} nextQuestion={formationState?.data?.conversationId===liveConversationId?formationState.data.question?.text:null}/></div>}
+        {liveStarted && gateway && !uiOnlyPreview && <div className={mode==='work' && liveWork && !showDraftReview && !openedAgreementId && !createdAgreementId?'flex min-h-0 flex-1 flex-col':'hidden'}><LiveKs001Session controller={liveController!} opening={persona.opening} draftRevision={draftRevision} navigationLocked={workActionBusy} onUnsentDraftChange={updateUnsentComposer} onOpenTool={name=>openTool(name)} nextQuestion={formationState?.data?.conversationId===liveConversationId?formationState.data.question?.text:null}/></div>}
         {!openedAgreementId && !createdAgreementId && showDraftReview && liveController && formationController && formationState?.data &&
           <div className="min-h-0 flex-1 overflow-y-auto bg-[#fcfcf8] px-4 py-4 sm:px-6" data-day1-workspace-review>
             <AgreementReview
@@ -1239,7 +1241,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
             onOpenBusinessVision={async businessKsNumber=>{
               // Existing authenticated Vision remains a workspace area. Do not
               // invent a new Store-owned Vision or silently change Business KS.
-              if(openingComposerText.current.trim() || readDraft(liveConversationId??undefined).trim()) {setStoreHandoffError('Send or clear your unsent KS001 message first.');return;} try{await preserveCurrentWork(workServices());}catch{setStoreHandoffError('Current KS001 work could not be saved.');return;} storeBusinessVisionEntry(businessKsNumber); closeEmbeddedStore('chat'); window.location.hash='#/business-vision';
+              if(openingComposerText.current.trim() || readDraft(liveConversationId??undefined).trim()) {setStoreHandoffError('Send or clear your unsent KS001 message first.');return;} try{await preserveCurrentWork(workServices());}catch{setStoreHandoffError('Current KS001 work could not be saved.');return;} assertSessionCurrent(session.getScope()); storeBusinessVisionEntry(businessKsNumber); closeEmbeddedStore('chat'); window.location.hash='#/business-vision';
             }}
           />}
         </div>

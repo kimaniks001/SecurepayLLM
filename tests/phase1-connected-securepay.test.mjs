@@ -23,7 +23,7 @@ test('Phase1: selecting a photo or document is local until explicit Add to KS001
   assert.match(source,/Add \{tool==='Photos'\?'photo':'document'\} to KS001/);
   assert.match(source,/onClick=\{\(\)=>void uploadToKs001\(\)\}/);
   assert.match(source,/if\(!gateway \|\| isDemo \|\| !file \|\| uploadState==='uploading' \|\| uploadState==='reading' \|\| uploadState==='unknown' \|\| uploadState==='confirmed'\)return/);
-  assert.match(source,/gateway\.uploadSource\(targetConversationId,tool==='Photos'\?'PHOTO':'DOCUMENT',file\)/);
+  assert.match(source,/gateway\.uploadSource\(targetConversationId,tool==='Photos'\?'PHOTO':'DOCUMENT',file,caption\.trim\(\)\|\|undefined\)/);
   assert.match(source,/source\.conversationId!==targetConversationId/);
   assert.match(source,/A source is not automatically an Agreement fact or accepted evidence/);
 });
@@ -58,7 +58,11 @@ test('Phase1: saved work resumes with the canonical conversation ID and session'
   assert.match(work,/await gateways\.agent\.resumeSavedBuild\(item\.savedBuildId\)/);
   assert.match(work,/savedRecord\.conversationId!==item\.conversationId/);
   assert.match(work,/await onResume\(savedRecord\.conversationId\)/);
-  assert.match(shell,/await liveController\.resumeConversation\(conversationId\)/);
+  const navigation=src('src/features/living-workspace/workNavigation.ts');
+  assert.match(shell,/await returnToSavedWork\(workServices\(\),conversationId\)/);
+  assert.match(navigation,/await enterConversation\(services, conversationId, previousId\)/);
+  assert.match(navigation,/await services\.controller\.resumeConversation\(id\)/);
+  assert.match(navigation,/authorisedResumedConversation\(id, services\.controller\.getSnapshot\(\)\)/);
   assert.match(work,/ensureFreshSession\(session,gateways\.auth\)/);
 });
 test('Phase1: Money is downstream of real Agreement and protected backend state',()=>{

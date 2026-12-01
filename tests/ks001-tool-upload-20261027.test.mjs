@@ -22,7 +22,7 @@ test('a new file cannot inherit a prior successful server source or fake additio
   assert.match(tray,/setUploadState\('idle'\).*setServerSource\(null\)/);
   assert.doesNotMatch(tray,/>\+ Add \{tool==='Photos'\?'photo':'document'\}<\/button>/);
   assert.match(tray,/\{tool==='Photos'\?'Choose another photo':'Choose another document'\}/);
-  assert.match(tray,/gateway\.uploadSource\(targetConversationId,tool==='Photos'\?'PHOTO':'DOCUMENT',file\)/);
+  assert.match(tray,/gateway\.uploadSource\(targetConversationId,tool==='Photos'\?'PHOTO':'DOCUMENT',file,caption\.trim\(\)\|\|undefined\)/);
 });
 
 test('My Work keeps multipart upload genuine and handles 413 limits honestly',()=>{

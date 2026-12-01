@@ -20,9 +20,11 @@ const trust=read('src/features/trust/TrustProjectWelcome.tsx');
 const moneyHome=read('src/components/MoneyHome.tsx');
 
 test('signature typography and palette share one scoped semantic design language',()=>{
- assert.match(css,/family=Afacad\+Flux/);
- assert.match(css,/family=Bricolage\+Grotesque/);
- assert.match(css,/family=Uncial\+Antiqua/);
+ const fonts=read('src/assets/fonts/workspace-fonts.css');
+ assert.match(css,/^@import '\.\/assets\/fonts\/workspace-fonts\.css'/);
+ for(const name of ['Afacad Flux','Bricolage Grotesque','Uncial Antiqua'])
+   assert.ok(fonts.includes("font-family: '"+name+"';"),name);
+ assert.doesNotMatch(css+fonts,/fonts\.googleapis\.com|fonts\.gstatic\.com/);
  for(const color of ['#244936','#8bb89b','#faf7f0','#ef9537']) assert.ok(css.toLowerCase().includes(color),color);
  assert.match(css,/\.sp-brand-shell,/);
  assert.match(css,/\.sp-brand-home,/);

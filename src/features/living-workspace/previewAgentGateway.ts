@@ -1,5 +1,5 @@
 import { createAgentGateway } from '../../api/securepay/agent';
-import { createHttpClient, type AccessTokenProvider } from '../../api/securepay/http';
+import { createHttpClient, type AccessTokenProvider, type SessionScopeProvider } from '../../api/securepay/http';
 import { requireApprovedPreviewApiOrigin } from './previewApiOrigin';
 
 /**
@@ -10,9 +10,10 @@ import { requireApprovedPreviewApiOrigin } from './previewApiOrigin';
  * Only the few conversation endpoints used by the Work smoke test can travel
  * through the same-origin relay; no blanket rewrite of other SecurePay APIs.
  */
-export function createPreviewAgentGateway(baseUrl: string, getAccessToken: AccessTokenProvider) {
+export function createPreviewAgentGateway(baseUrl: string, getAccessToken: AccessTokenProvider, getSessionScope?: SessionScopeProvider) {
   const approvedOrigin = requireApprovedPreviewApiOrigin(baseUrl);
   const previewFetch: typeof fetch = async (input, init) => {
+    init?.signal?.throwIfAborted();
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
     if (url.origin !== approvedOrigin || !/^\/api\/agent\/conversations(?:\/|$)/.test(url.pathname)) {
       return Promise.reject(new Error('Only KS001 conversation calls can use the preview relay'));
@@ -41,6 +42,7 @@ export function createPreviewAgentGateway(baseUrl: string, getAccessToken: Acces
         binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
       const headers = new Headers(init?.headers);
       headers.set('Content-Type','application/json');
+      init?.signal?.throwIfAborted();
       return fetch(endpoint, {...init,headers,body:JSON.stringify({
         sourceKind,filename:file.name,mediaType:file.type,label:String(init.body.get('label')||'').slice(0,500),
         dataBase64:btoa(binary),
@@ -48,5 +50,5 @@ export function createPreviewAgentGateway(baseUrl: string, getAccessToken: Acces
     }
     return fetch(endpoint, { ...init, credentials: 'same-origin' });
   };
-  return createAgentGateway(createHttpClient(baseUrl, getAccessToken, previewFetch));
+  return createAgentGateway(createHttpClient(baseUrl, getAccessToken, previewFetch, undefined, getSessionScope));
 }

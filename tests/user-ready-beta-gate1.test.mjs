@@ -343,7 +343,10 @@ test('"prove the output": the example outcome is labelled as an illustration and
 test('EP-CERT-011: one semantic surface hierarchy (canvas, region, information, decision, moment) and a wisdom voice -- from existing tokens', async () => {
   const css = await src('src/index.css');
   for (const level of ['.surface-canvas', '.surface-region', '.surface-info', '.surface-decision', '.surface-moment', '.text-wisdom']) assert.match(css, new RegExp(`\\${level} \\{`));
-  assert.match(css, /family=Fraunces:ital,opsz,wght@/, 'the licensed Fraunces italic via Google Fonts -- no shipped font files');
+  const localFonts = await src('src/assets/fonts/workspace-fonts.css');
+  assert.match(localFonts, /font-family: 'Fraunces';\s*font-style: italic;[\s\S]*?src: url\('\.\/fraunces-[^']*-italic\.woff2'\)/);
+  assert.match(await src('public/licenses/workspace-fonts/fraunces-OFL.txt'), /SIL OPEN FONT LICENSE/i);
+  assert.doesNotMatch(css + localFonts, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
   assert.match(agentSrc, /data-understood-details/);
   assert.doesNotMatch(agentSrc, /data-understood-plane|setMobileTab/);
   const publicHome = await src('src/features/public/PublicHome.tsx');
