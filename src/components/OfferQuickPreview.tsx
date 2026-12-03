@@ -22,7 +22,7 @@ export function OfferQuickPreview({ offer, onBack, backLabel = 'Results', source
         </button>
 
         <section className="sp-hero mt-2 px-5 py-5 md:px-7 md:py-6">
-          <div className="sp-kicker">Offer preview</div>
+          <div className="sp-kicker">Quick preview</div>
           {sourceLabel && <p className="mt-2 text-xs font-medium text-forest-700">{sourceLabel}</p>}
           <h1 className="sp-display mt-2 text-3xl text-forest-900 md:text-4xl">{offer.title}</h1>
           <button type="button" onClick={onOpenStore} className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm text-forest-700">
@@ -61,14 +61,14 @@ export function OfferQuickPreview({ offer, onBack, backLabel = 'Results', source
             <button type="button" onClick={()=>onCollect(offer,'vision')}
               className="min-h-11 rounded-xl border border-forest-200 bg-forest-50 px-4 text-sm font-semibold text-forest-800">+ Add to Vision</button>
             {!unavailable && <button type="button" onClick={()=>onCollect(offer,'agreement')}
-              aria-label={'Add '+offer.title+' to KS Cart'}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-forest-800 px-4 text-sm font-semibold text-white shadow-[0_2px_7px_rgba(21,58,40,0.11)] transition-colors hover:bg-forest-900 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-500">Add to Cart</button>}
+              aria-label={'Save '+offer.title+' for later'}
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-forest-800 px-4 text-sm font-semibold text-white shadow-[0_2px_7px_rgba(21,58,40,0.11)] transition-colors hover:bg-forest-900 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-500">Save for later</button>}
           </div>}
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
             <button type="button" onClick={onAskKs001} className="sp-primary-action inline-flex min-h-11 items-center justify-center gap-2 px-5 text-sm font-semibold">
               <MessageCircle className="h-4 w-4" /> Ask KS001 about this
             </button>
-            <button type="button" onClick={onOpenStore} className="min-h-11 rounded-xl border border-forest-200 bg-white px-4 text-sm font-medium text-forest-700">Visit this shop</button>
+            <button type="button" onClick={onOpenStore} className="min-h-11 rounded-xl border border-forest-200 bg-white px-4 text-sm font-medium text-forest-700">Open Store</button>
             {!unavailable && <button type="button" onClick={onUseThis} className="min-h-11 rounded-xl border border-cream-200 bg-white px-4 text-sm font-medium text-forest-700">Work out an agreement</button>}
             <button type="button" onClick={onOpenFull} className="min-h-11 rounded-xl px-4 text-sm font-medium text-sand-600 underline">See full offer</button>
           </div>

@@ -93,8 +93,8 @@ export function OfferDetail({ offer, onBack, onInterested, onUseThis, onAskSecur
           <button type="button" onClick={()=>onCollect(offer,'vision')}
             className="min-h-11 rounded-xl border border-forest-200 bg-white px-4 text-sm font-semibold text-forest-800">+ Add to Vision</button>
           {!isUnavailable && <button type="button" onClick={()=>onCollect(offer,'agreement')}
-            aria-label={'Add '+offer.title+' to KS Cart'}
-            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-forest-800 px-4 text-sm font-semibold text-white shadow-[0_2px_7px_rgba(21,58,40,0.11)] transition-colors hover:bg-forest-900 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-500">Add to Cart</button>}
+            aria-label={'Save '+offer.title+' for later'}
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-forest-800 px-4 text-sm font-semibold text-white shadow-[0_2px_7px_rgba(21,58,40,0.11)] transition-colors hover:bg-forest-900 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-500">Save for later</button>}
         </section>}
 
         {/* Description */}

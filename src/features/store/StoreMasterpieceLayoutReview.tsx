@@ -76,7 +76,7 @@ export function StoreMasterpieceLayoutReview({catalogue,shopFocused=true,onSelec
     try{
       const next=collectOffer(selectionRef.current,offer,destination,true);
       selectionRef.current=next;setSelection(next);onSelectionChange?.(next);
-      setCollectionNotice((destination==='vision'?'Vision':'KS Cart')+': added '+offer.title+'. Keep browsing.');
+      setCollectionNotice((destination==='vision'?'Vision':'Saved for later')+': added '+offer.title+'. Keep browsing.');
       setSelectionDraft('');
     }catch(error){setCollectionNotice(error instanceof Error?error.message:'Could not add that offer.');}
   };
@@ -142,7 +142,7 @@ export function StoreMasterpieceLayoutReview({catalogue,shopFocused=true,onSelec
       {notice&&<div role="status" className="shrink-0 border-b border-forest-100 bg-forest-50 px-4 py-2 text-xs text-forest-800">{notice}</div>}
 
       {page==='shop'&&
-        <StoreHome embedded
+        <StoreHome embedded opensPreview={false}
           query={query} onQueryChange={setQuery}
           offers={visible}
           stores={catalogue.stores.map(store=>({...store,verified:false}))}
@@ -180,8 +180,8 @@ export function StoreMasterpieceLayoutReview({catalogue,shopFocused=true,onSelec
             <button type="button" onClick={()=>collect(selectedOffer,'vision')}
               className="min-h-11 rounded-xl border border-forest-200 bg-white px-3 text-sm font-semibold text-forest-800">+ Add to Vision</button>
             <button type="button" onClick={()=>collect(selectedOffer,'agreement')}
-              aria-label={'Add '+selectedOffer.title+' to KS Cart'}
-              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-forest-800 px-3 text-sm font-semibold text-white shadow-[0_2px_7px_rgba(21,58,40,0.11)] transition-colors hover:bg-forest-900 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-500">Add to Cart</button>
+              aria-label={'Save '+selectedOffer.title+' for later'}
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-forest-800 px-3 text-sm font-semibold text-white shadow-[0_2px_7px_rgba(21,58,40,0.11)] transition-colors hover:bg-forest-900 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-500">Save for later</button>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" onClick={()=>startEnquiry(selectedOffer)}
@@ -209,7 +209,7 @@ export function StoreMasterpieceLayoutReview({catalogue,shopFocused=true,onSelec
         <h3 className="mt-5 font-display text-lg text-forest-900">What this shop offers</h3>
         {shopOffers.length===0?<p className="mt-3 text-sm text-sand-600">No example offers are published for this sample shop.</p>
           :<div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {shopOffers.map(offer=><ShopOfferCard key={offer.id} offer={offer}
+            {shopOffers.map(offer=><ShopOfferCard key={offer.id} offer={offer} opensPreview={false}
               onOpen={()=>{setOfferId(offer.id);setPage('offer');}}
               onOpenStore={()=>{setStoreId(offer.storeId);}}
               onCollect={collect}
