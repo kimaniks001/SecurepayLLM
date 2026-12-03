@@ -16,7 +16,7 @@ import { VisionDreamExperience } from './VisionDreamExperience';
  * it stays on the draft Vision branch; no shared Home/KS001 route is modified.
  */
 export function VisionDreamHome({
-  controller, gateway, onContinue, onOpenLibrary, onNavigate, handoffError, initialDreamId, onEntryHandled,
+  controller, gateway, onContinue, onOpenLibrary, onNavigate, handoffError, initialDreamId, onEntryHandled, returnToTrust,
 }: {
   controller: VisionDreamController;
   gateway: VisionDreamGateway;
@@ -27,11 +27,13 @@ export function VisionDreamHome({
   handoffError?: string | null;
   initialDreamId?: string | null;
   onEntryHandled?: () => void;
+  returnToTrust?: boolean;
 }) {
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot);
   return <div className="min-h-dvh bg-cream-100">
     <NavBar view="vision-board" onNavigate={onNavigate} />
     <main className="max-w-3xl mx-auto px-4 md:px-6 py-6 space-y-6" data-vision-home>
+      {returnToTrust && <a href="/trust-project" className="inline-flex min-h-11 items-center rounded text-forest-700 underline focus-visible:ring-2 focus-visible:ring-forest-600">Back to The Trust Project</a>}
       {!state.selected && <section className="sp-hero px-5 py-5 md:px-7 md:py-6">
         <div className="sp-kicker">Your private thinking space</div>
         <h1 className="sp-display mt-2 text-3xl md:text-4xl">What do you want to make possible?</h1>

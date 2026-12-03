@@ -23,7 +23,7 @@ import { parseInvitationRoute, parseMyInvitationRoute } from './features/recipie
 import { parseLegacySharedShortLink, parseStoreOfferRoute } from './features/store/route';
 import { SharedShortLinkResolver } from './features/store/SharedShortLinkResolver';
 import { TrustProjectWelcome } from './features/trust/TrustProjectWelcome';
-import { parseTrustProjectDoor, type TrustProjectDoorRoute } from './features/trust/route';
+import { isTrustVisionPath, parseTrustProjectDoor, type TrustProjectDoorRoute } from './features/trust/route';
 import { createSecurePayApi } from './api/securepay';
 import { bindSessionScope, createSessionStore, withSessionRefresh } from './api/securepay/session';
 import { MONEY_AUTHENTICATED_METHODS } from './api/securepay/money-refresh';
@@ -428,11 +428,12 @@ export default function RuntimeApp() {
   const sessionState = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const ownerTestingReady = typeof window !== 'undefined' && !!api &&
     isOwnerTestingOrigin(api.baseUrl, window.location.origin, import.meta.env.VITE_SECUREPAY_OWNER_TESTING_ORIGIN);
-  const matchingWorkspace = useCallback(() => typeof window !== 'undefined' &&
+  const trustVision = typeof window !== 'undefined' && isTrustVisionPath(window.location.pathname);
+  const matchingWorkspace = useCallback(() => !trustVision && typeof window !== 'undefined' &&
     (/^#\/?preview\/living-workspace(?:\/(?:work|vision|circle|community|store|human-journeys))?\/?$/.test(window.location.hash) ||
       isCandidateWorkspaceEntry(window.location.hash,window.location.hostname) ||
       (ownerTestingReady && isOwnerTestingWorkspaceEntry(window.location.hash)) ||
-      isAuthenticatedStoreWorkspaceEntry(window.location.hash,sessionState.status)), [ownerTestingReady, sessionState.status]);
+      isAuthenticatedStoreWorkspaceEntry(window.location.hash,sessionState.status)), [ownerTestingReady, sessionState.status, trustVision]);
   const scope = useSyncExternalStore(session.subscribe, session.getScope, session.getScope);
   const onPreviewHost = typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app');
   const workspace = useMemo(() => createWorkspaceClients(scope, onPreviewHost), [scope, onPreviewHost]);
@@ -601,7 +602,7 @@ export default function RuntimeApp() {
   }
   if (directSurfaceRoute) storeEntryView(directSurfaceRoute);
   return api && agentGateway && agreementGateway && moneyGateway && agreementReviewGateway && storeGateway && fulfilmentNeedsGateway && circleGateway && communityGateway && discoveryGateway && masterGateway && marketNetworkGateway && referralGateway && projectGateway && visionBoardGateway && visionDreamGateway && settingsGateway && businessGateway && authorizationGateway && developerGateway && notificationsGateway && subscriptionGateway
-    ? <AgentExperience key={directSurfaceRoute ?? 'app'} gateway={agentGateway} agreementGateway={agreementGateway} moneyGateway={moneyGateway} paymentReleaseGateway={paymentReleaseGateway} agreementReviewGateway={agreementReviewGateway} storeGateway={storeGateway} fulfilmentNeedsGateway={fulfilmentNeedsGateway} circleGateway={circleGateway} communityGateway={communityGateway} discoveryGateway={discoveryGateway} masterGateway={masterGateway} marketNetworkGateway={marketNetworkGateway} referralGateway={referralGateway} projectGateway={projectGateway} visionBoardGateway={visionBoardGateway} visionDreamGateway={visionDreamGateway} settingsGateway={settingsGateway} businessGateway={businessGateway} organizationGateway={organizationGateway} authorizationGateway={authorizationGateway} developerGateway={developerGateway} notificationsGateway={notificationsGateway} subscriptionGateway={subscriptionGateway} auth={api.auth} session={session} initialStoreOfferRoute={storeOfferRoute} trustedMediaOrigin={trustedMediaOrigin} />
+    ? <AgentExperience key={directSurfaceRoute ?? 'app'} trustVision={trustVision} gateway={agentGateway} agreementGateway={agreementGateway} moneyGateway={moneyGateway} paymentReleaseGateway={paymentReleaseGateway} agreementReviewGateway={agreementReviewGateway} storeGateway={storeGateway} fulfilmentNeedsGateway={fulfilmentNeedsGateway} circleGateway={circleGateway} communityGateway={communityGateway} discoveryGateway={discoveryGateway} masterGateway={masterGateway} marketNetworkGateway={marketNetworkGateway} referralGateway={referralGateway} projectGateway={projectGateway} visionBoardGateway={visionBoardGateway} visionDreamGateway={visionDreamGateway} settingsGateway={settingsGateway} businessGateway={businessGateway} organizationGateway={organizationGateway} authorizationGateway={authorizationGateway} developerGateway={developerGateway} notificationsGateway={notificationsGateway} subscriptionGateway={subscriptionGateway} auth={api.auth} session={session} initialStoreOfferRoute={storeOfferRoute} trustedMediaOrigin={trustedMediaOrigin} />
     : <Unavailable />;
 }
 function Unavailable() {

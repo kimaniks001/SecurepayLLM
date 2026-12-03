@@ -8,7 +8,7 @@ const bundle = await build({
   stdin: {
     contents: `
       export { TrustProjectWelcome } from './src/features/trust/TrustProjectWelcome';
-      export { parseTrustProjectDoor } from './src/features/trust/route';
+      export { isTrustVisionPath, parseTrustProjectDoor } from './src/features/trust/route';
       export { joinUrl } from './src/features/join/share';
       export { createElement } from 'react';
       export { renderToStaticMarkup } from 'react-dom/server';
@@ -35,6 +35,17 @@ test('Trust Project clean-path and hash aliases resolve without carrying authori
   assert.deepEqual(api.parseTrustProjectDoor('/trust-project', '?interest=member', ''), { interest: 'member', source: 'path' });
   assert.equal(api.parseTrustProjectDoor('/', '', '#/join'), null);
   assert.equal(api.parseTrustProjectDoor('/money', '', ''), null);
+});
+
+test('the Vision link uses a fixed private entry without carrying personal or Agreement identifiers', () => {
+  const markup = api.renderToStaticMarkup(api.createElement(api.TrustProjectWelcome, {
+    interest: 'member', onJoin: noop, onGoSecurePay: noop,
+  }));
+  assert.match(markup, /href="\/trust-project\/vision"[^>]*>Open my Vision Board<\/a>/);
+  assert.equal(api.isTrustVisionPath('/trust-project/vision'), true);
+  assert.equal(api.isTrustVisionPath('/trust-project/vision/'), true);
+  assert.equal(api.isTrustVisionPath('/trust-project/vision/private-board-id'), false);
+  assert.equal(api.parseTrustProjectDoor('/trust-project/vision', '', '#/sign-in'), null);
 });
 
 test('Trust Project invitations now enter the welcome door, not SecurePay Home or Join directly', () => {
