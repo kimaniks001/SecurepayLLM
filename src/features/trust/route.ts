@@ -27,6 +27,11 @@ export function parseTrustProjectDoor(pathname: string, search: string, hash: st
 }
 
 export const TRUST_PROJECT_PATH = '/trust';
+export const TRUST_VISION_PATH = '/trust-project/vision';
+
+export function isTrustVisionPath(pathname: string): boolean {
+  return pathname === TRUST_VISION_PATH || pathname === `${TRUST_VISION_PATH}/`;
+}
 
 /** Human-facing invitation doorway. It never grants membership or carries an inviter identity. */
 export function trustProjectUrl(origin: string, interest: JoinInterest | null): string {

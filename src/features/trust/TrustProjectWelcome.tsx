@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, BookOpen, HeartHandshake, MapPin, Store, Target, Users, Wrench } from 'lucide-react';
 import { FairTradePrinciplesPanel } from '../../components/FairTradePrinciples';
 import securepayMark from '../../assets/brand/securepay/securepay-mark-green.png';
+import { TRUST_VISION_PATH } from './route';
 import { INTEREST_CONTEXT, type JoinInterest } from '../join/share';
 
 const focusRing = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-forest-300 focus-visible:ring-offset-2 focus-visible:ring-offset-cream-50';
@@ -111,6 +112,7 @@ export function TrustProjectWelcome({
               <Target className="h-6 w-6 text-forest-600" aria-hidden="true" />
               <h3 className="mt-3 font-display text-xl">Build goals from trade</h3>
               <p className="mt-2 text-[0.86rem] leading-relaxed text-sand-700">Use the Vision Board to make concrete plans for what your everyday work is meant to build.</p>
+              <a href={TRUST_VISION_PATH} className={`mt-3 ${secondary}`}>Open my Vision Board</a>
               <div className="mt-4 rounded-xl bg-[#eef2e8] p-3">
                 <div className="flex items-center justify-between gap-3 text-[0.72rem] font-medium text-forest-800">
                   <span>Example · Factory project</span><span>KES 4,000,000 goal</span>

@@ -181,7 +181,7 @@ export function AgentExperience(props: Omit<Parameters<typeof AgentExperienceRou
   );
 }
 
-function AgentExperienceRouter({ publicShell, gateway, agreementGateway, moneyGateway, paymentReleaseGateway, agreementReviewGateway, storeGateway, fulfilmentNeedsGateway, circleGateway, communityGateway, discoveryGateway, masterGateway, marketNetworkGateway, referralGateway, projectGateway, visionBoardGateway, visionDreamGateway, settingsGateway, businessGateway, organizationGateway, developerGateway, notificationsGateway, subscriptionGateway, auth, session, initialStoreOfferRoute, trustedMediaOrigin }: {
+function AgentExperienceRouter({ publicShell, gateway, agreementGateway, moneyGateway, paymentReleaseGateway, agreementReviewGateway, storeGateway, fulfilmentNeedsGateway, circleGateway, communityGateway, discoveryGateway, masterGateway, marketNetworkGateway, referralGateway, projectGateway, visionBoardGateway, visionDreamGateway, settingsGateway, businessGateway, organizationGateway, developerGateway, notificationsGateway, subscriptionGateway, auth, session, initialStoreOfferRoute, trustedMediaOrigin, trustVision = false }: {
   gateway: AgentGateway; agreementGateway: AgreementGateway; moneyGateway: MoneyGateway; paymentReleaseGateway?: Pick<PaymentReleaseGateway, 'releaseAuthority'>; agreementReviewGateway: AgreementReviewGateway; storeGateway: StoreGateway; fulfilmentNeedsGateway?: FulfilmentNeedsGateway; circleGateway: CircleGateway;
   communityGateway: CommunityGateway;
   /** Phase 6 Slice 5 (Discovery & Identity) -- Community/Circle/Store/People search. */
@@ -198,8 +198,9 @@ function AgentExperienceRouter({ publicShell, gateway, agreementGateway, moneyGa
   initialStoreOfferRoute?: { canonicalKsNumber: string; offerId: string } | null;
   trustedMediaOrigin: string | null;
   publicShell: PublicShellBridge;
+  trustVision?: boolean;
 }) {
-  const [externalEntryView] = useState(() => consumeEntryView());
+  const [externalEntryView] = useState(() => consumeEntryView() ?? (trustVision ? 'vision-board' : null));
   const [externalBusinessVisionOwner] = useState(consumeBusinessVisionEntry);
   const [externalDreamId,setExternalDreamId] = useState(() => consumeDreamEntry());
   const [externalCircleId,setExternalCircleId] = useState(() => consumeCircleEntry());
@@ -1093,6 +1094,19 @@ function AgentExperienceRouter({ publicShell, gateway, agreementGateway, moneyGa
     );
   }
 
+  if (trustVision && visionBoard && !signedIn) {
+    return (
+      <main id="main" className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:px-6">
+        <a href="/trust-project" className="inline-flex min-h-11 items-center rounded text-forest-700 underline focus-visible:ring-2 focus-visible:ring-forest-600">Back to The Trust Project</a>
+        <section className="sp-hero px-5 py-6" aria-labelledby="trust-vision-title">
+          <h1 id="trust-vision-title" className="sp-display text-3xl">Your private Vision Board</h1>
+          <p className="mt-2 text-sm leading-6 text-sand-700">Use your SecurePay identity to open your own goals and plans.</p>
+          <button type="button" className="mt-4 min-h-11 rounded-xl bg-forest-700 px-4 font-semibold text-cream-50 focus-visible:ring-2 focus-visible:ring-forest-600 focus-visible:ring-offset-2" onClick={() => requestSignIn('vision-board')}>Sign in to my Vision Board</button>
+        </section>
+      </main>
+    );
+  }
+
   if (store) {
     return (
       <StoreExperience
@@ -1278,7 +1292,7 @@ function AgentExperienceRouter({ publicShell, gateway, agreementGateway, moneyGa
   if (visionBoard && sessionState.status === 'signed-in') {
     return (
       <VisionDreamHome
-        initialDreamId={externalDreamId} onEntryHandled={()=>setExternalDreamId(null)}
+        returnToTrust={trustVision} initialDreamId={externalDreamId} onEntryHandled={()=>setExternalDreamId(null)}
         controller={visionDreamController}
         gateway={visionDreamGateway}
         handoffError={dreamHandoffError}

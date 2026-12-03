@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "tf3/trust-vision-entry-20261203": false
+    }
+  }
+}
