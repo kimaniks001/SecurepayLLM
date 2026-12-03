@@ -1,5 +1,6 @@
+import { storeBrowsingNotice } from '../storeLabels';
 import { Search, ShoppingBag, Store, Plus, MessageCircle, Package, Wrench, ChevronRight } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { StoreIdentity, StoreOffer } from '../types';
 import type { SelectionItem, StoreDestination } from '../features/store/shopSelection.mjs';
 import { ShopOfferCard } from './ShopOfferCard';
@@ -10,6 +11,7 @@ interface StoreHomeProps {
   /** The Living Workspace already owns KS001, Tools and SecurePay Check. */
   embedded?: boolean;
   onOpenOffer: (id: string) => void;
+  opensPreview?: boolean;
   onOpenStore: (id: string) => void;
   onManageStore: () => void;
   onCreateOffer: () => void;
@@ -42,9 +44,10 @@ interface StoreHomeProps {
  * Spine E applied to AgreementDetail/moneyData.ts. There is no backend "list all stores" endpoint, so
  * real mode always passes `stores={[]}` and that section is hidden rather than fabricated.
  */
-export function StoreHome({ onOpenOffer, onOpenStore, onManageStore, onCreateOffer, onStartConversation, offers, stores, storeLinks = [], query, onQueryChange, searchStatus, searchErrorText, onAskKs001, contextLabel, connectionsPanel, onCollect, onQuickKs001, selection = [], selectionPanel, shoppingWide = false, embedded = false }: StoreHomeProps) {
+export function StoreHome({ onOpenOffer, opensPreview = false, onOpenStore, onManageStore, onCreateOffer, onStartConversation, offers, stores, storeLinks = [], query, onQueryChange, searchStatus, searchErrorText, onAskKs001, contextLabel, connectionsPanel, onCollect, onQuickKs001, selection = [], selectionPanel, shoppingWide = false, embedded = false }: StoreHomeProps) {
   // A tapped peek is exclusive: two product panels must never cover the shelf together.
   // Desktop hover works independently, only while the pointer is over that product image.
+  const searchInput = useRef<HTMLInputElement>(null);
   const [quickOfferId,setQuickOfferId]=useState<string|null>(null);
   return (
     <div className="flex-1 overflow-y-auto scrollbar-thin">
@@ -57,42 +60,27 @@ export function StoreHome({ onOpenOffer, onOpenStore, onManageStore, onCreateOff
             <span className="rounded-full border border-forest-100 bg-forest-50 px-2.5 py-1 text-[0.65rem] font-semibold text-forest-700">Buy safe · Build smart</span>
           </div>
           <h1 className={embedded ? 'sp-type-display mt-1.5 text-2xl leading-tight text-forest-900' : 'sp-display mt-1.5 text-3xl text-forest-900 md:text-4xl'}>
-            {contextLabel ? `Find what ${contextLabel} needs` : 'Good things. Good people. Clear agreements.'}
+            {contextLabel ? `Find what ${contextLabel} needs` : 'What are you looking for?'}
           </h1>
           <p className="mt-1 max-w-2xl text-[0.81rem] leading-5 text-sand-600">
-            Find something useful, meet the trader behind it, and ask before you agree. Your own Digital Store is just as welcome.
+            Preview first, choose only when ready. {storeBrowsingNotice}
           </p>
-          <div className="mt-3 grid grid-cols-3 gap-2" aria-label="Choose what to do in Digital Stores">
-            <button type="button" onClick={()=>document.getElementById("store-search")?.scrollIntoView({behavior:"smooth",block:"start"})} className="flex min-h-[65px] flex-col justify-center rounded-xl border border-forest-300 bg-forest-50 px-3 py-3 text-left text-forest-800">
-              <span className="flex items-center gap-1.5 text-[0.84rem] font-semibold"><ShoppingBag size={15}/> Shop</span>
-              <span className="mt-1 text-[0.7rem] text-sand-600">Find goods and services</span>
-            </button>
-            <button type="button" onClick={onCreateOffer} className="min-h-[65px] rounded-xl border border-cream-200 bg-white px-3 py-2 text-left hover:border-forest-300">
-              <span className="flex items-center gap-1.5 text-[0.84rem] font-semibold text-forest-800"><Plus size={15}/> Sell something</span>
-              <span className="mt-1 block text-[0.7rem] text-sand-600">Make your first offer</span>
-            </button>
-            <button type="button" onClick={onManageStore} className="min-h-[65px] rounded-xl border border-cream-200 bg-white px-3 py-2 text-left hover:border-forest-300">
-              <span className="flex items-center gap-1.5 text-[0.84rem] font-semibold text-forest-800"><Store size={15}/> My Store</span>
-              <span className="mt-1 block text-[0.7rem] text-sand-600">Manage offers and enquiries</span>
-            </button>
-          </div>
         </section>
-
-        {connectionsPanel && <div className="mb-4">{connectionsPanel}</div>}
 
         <section id="store-search" aria-label="Shop for goods and services" className="mb-3 scroll-mt-8 rounded-2xl border border-cream-200 bg-white px-3 py-3 sm:px-4">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="font-display text-base text-forest-900">What would you like to find today?</h2>
+            <h2 className="font-display text-base text-forest-900">Search Digital Stores</h2>
             <span className="hidden text-[0.68rem] text-sand-700 sm:inline">Goods · Services · Capacity</span>
           </div>
           <label className="relative block">
             <span className="sr-only">Search Digital Stores</span>
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-sand-500"/>
             <input
+              ref={searchInput}
               type="search"
               value={query}
               onChange={event => {setQuickOfferId(null);onQueryChange(event.target.value);}}
-              placeholder="Search goods, skills, services or a shop…"
+              placeholder="What are you looking for?"
               aria-label="Search Digital Stores"
               className="min-h-12 w-full rounded-xl border border-cream-300 bg-cream-50 pl-10 pr-4 text-sm text-forest-800 placeholder:text-sand-500 focus:border-forest-400 focus:outline-none"
             />
@@ -110,7 +98,23 @@ export function StoreHome({ onOpenOffer, onOpenStore, onManageStore, onCreateOff
               <item.Icon size={13}/>{item.label}
             </button>)}
           </div>
+          <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Store modes">
+            <button type="button" onClick={()=>searchInput.current?.focus()} className="flex min-h-[65px] flex-col justify-center rounded-xl border border-forest-300 bg-forest-50 px-3 py-3 text-left text-forest-800">
+              <span className="flex items-center gap-1.5 text-[0.84rem] font-semibold"><ShoppingBag size={15}/><span>Find</span></span>
+              <span className="mt-1 text-[0.7rem] text-sand-600">Find goods and services</span>
+            </button>
+            <button type="button" onClick={onCreateOffer} className="min-h-[65px] rounded-xl border border-cream-200 bg-white px-3 py-2 text-left hover:border-forest-300">
+              <span className="flex items-center gap-1.5 text-[0.84rem] font-semibold text-forest-800"><Plus size={15}/> Sell something</span>
+              <span className="mt-1 block text-[0.7rem] text-sand-600">Make your first offer</span>
+            </button>
+            <button type="button" onClick={onManageStore} className="min-h-[65px] rounded-xl border border-cream-200 bg-white px-3 py-2 text-left hover:border-forest-300">
+              <span className="flex items-center gap-1.5 text-[0.84rem] font-semibold text-forest-800"><Store size={15}/> My Store</span>
+              <span className="mt-1 block text-[0.7rem] text-sand-600">{'See what people can find & what needs you'}</span>
+            </button>
+          </div>
         </section>
+
+        {connectionsPanel && <div className="mb-4">{connectionsPanel}</div>}
 
         {/* Offers */}
         <div className="mb-5">
@@ -136,7 +140,7 @@ export function StoreHome({ onOpenOffer, onOpenStore, onManageStore, onCreateOff
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" aria-label="Published Store offers">
               {offers.map((offer: StoreOffer) => (
-                <ShopOfferCard key={offer.id} offer={offer}
+                <ShopOfferCard key={offer.id} offer={offer} opensPreview={opensPreview}
                   onOpen={() => {setQuickOfferId(null);onOpenOffer(offer.id);}}
                   onOpenStore={() => {setQuickOfferId(null);onOpenStore(offer.storeId);}}
                   quickOpen={quickOfferId===offer.id}

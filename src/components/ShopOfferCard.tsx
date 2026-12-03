@@ -38,7 +38,7 @@ export function ShopOfferCover({offer,large=false}:{offer:StoreOffer;large?:bool
   </div>;
 }
 
-export function ShopOfferCard({offer,onOpen,onOpenStore,onCollect,onQuickKs001,selectedCounts,quickOpen=false,onToggleQuick,onCloseQuick}:{
+export function ShopOfferCard({offer,onOpen,onOpenStore,onCollect,onQuickKs001,selectedCounts,quickOpen=false,opensPreview=true,onToggleQuick,onCloseQuick}:{
   offer:StoreOffer;
   onOpen:()=>void;
   onOpenStore:()=>void;
@@ -46,6 +46,7 @@ export function ShopOfferCard({offer,onOpen,onOpenStore,onCollect,onQuickKs001,s
   onQuickKs001?:(offer:StoreOffer)=>void;
   selectedCounts?:{vision:number;agreement:number};
   quickOpen?:boolean;
+  opensPreview?:boolean;
   onToggleQuick?:()=>void;
   onCloseQuick?:()=>void;
 }) {
@@ -68,20 +69,20 @@ export function ShopOfferCard({offer,onOpen,onOpenStore,onCollect,onQuickKs001,s
 
     </div>
     <div className="px-4 pt-3">
-      <button type="button" onClick={onOpen} className="line-clamp-2 min-h-11 text-left font-display text-[1.04rem] font-semibold leading-snug text-forest-900 hover:underline" aria-label={'Open full details for '+offer.title}>{offer.title}</button>
+      <button type="button" onClick={onOpen} className="line-clamp-2 min-h-11 text-left font-display text-[1.04rem] font-semibold leading-snug text-forest-900 hover:underline" aria-label={opensPreview ? 'Quick preview of '+offer.title : 'Open full details for '+offer.title}>{offer.title}</button>
       <div className="mt-1 flex items-baseline justify-between gap-2">
         <strong className="font-display text-lg tabular-nums text-forest-900">{offer.priceType==='unlisted'?'Ask for price':offer.price}</strong>
         <span className="text-[0.68rem] text-sand-600">Listed price</span>
       </div>
       {offer.serviceArea && <p className="mt-1 flex items-center gap-1.5 text-xs text-sand-600"><MapPin size={12}/><span className="line-clamp-1">{offer.serviceArea}</span></p>}
       <p className="mt-2 line-clamp-2 min-h-10 text-xs leading-5 text-sand-600">{offer.description}</p>
-      {/* The SAME cart and KS001 callbacks work in compact and middle Store.
+      {/* The same selection and KS001 callbacks work in compact and middle Store.
           Two quiet, always-visible touch actions; no hover or overlay required. */}
       {quickEnabled && <div data-store-item-primary-actions className="mt-3 grid grid-cols-2 gap-2">
         <button type="button" onClick={()=>add('agreement')} disabled={!onCollect||!canUseForAgreement}
           className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-forest-800 px-2 text-[0.77rem] font-semibold tracking-tight text-white shadow-[0_2px_7px_rgba(21,58,40,0.12)] transition-all duration-150 hover:bg-forest-900 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-500 disabled:cursor-not-allowed disabled:opacity-40"
-          aria-label={'Add '+offer.title+' to KS Cart'}>
-          <ShoppingBag size={15} strokeWidth={1.8}/> {cartQuantity?'Add another':'Add to Cart'}
+          aria-label={'Save '+offer.title+' for later'}>
+          <ShoppingBag size={15} strokeWidth={1.8}/> {cartQuantity?'Add another':'Save for later'}
         </button>
         <button type="button" onClick={()=>{onQuickKs001?.(offer);onCloseQuick?.();}}
           disabled={!onQuickKs001}
@@ -89,7 +90,7 @@ export function ShopOfferCard({offer,onOpen,onOpenStore,onCollect,onQuickKs001,s
           aria-label={'Ask KS001 about '+offer.title}><MessageCircle size={15} strokeWidth={1.8}/> Ask KS001</button>
       </div>}
       {(selectedCounts?.vision||cartQuantity) ? <p role="status" className="mt-2 text-[0.7rem] font-medium text-forest-700">
-        {cartQuantity>0?'In Cart · '+cartQuantity:''}{(selectedCounts?.vision||0)>0?(cartQuantity>0?' · ':'')+'Vision · '+selectedCounts?.vision:''}
+        {cartQuantity>0?'Saved · '+cartQuantity:''}{(selectedCounts?.vision||0)>0?(cartQuantity>0?' · ':'')+'Vision · '+selectedCounts?.vision:''}
       </p> : null}
     </div>
     <div className="mx-4 mt-2 flex items-center justify-between gap-2 border-t border-cream-200 py-3">

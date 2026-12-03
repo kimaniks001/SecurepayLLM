@@ -39,7 +39,7 @@ export function StoreCartCockpit({
     setBusy(true);
     try { await onDiscussCart(); }
     catch (problem) {
-      setError(problem instanceof Error ? problem.message : 'Could not open KS001. Your cart is unchanged.');
+      setError(problem instanceof Error ? problem.message : 'Could not open KS001. Your selections are unchanged.');
     } finally { setBusy(false); }
   };
 
@@ -93,12 +93,12 @@ export function StoreCartCockpit({
     </article>
   );
 
-  return <section data-store-selection-parent-summary data-store-cart-cockpit aria-label="KSCart and next action"
+  return <section data-store-selection-parent-summary data-store-cart-cockpit aria-label="Saved for later and next action"
     className="mb-4 rounded-2xl border border-forest-200/80 bg-white p-4 shadow-[0_3px_16px_rgba(22,54,41,0.045)] sm:p-5">
     <div className="flex items-center justify-between gap-2">
       <div className="flex items-center gap-2 text-forest-900">
         <ShoppingBag size={18} strokeWidth={1.7}/>
-        <h2 className="font-display text-lg font-semibold tracking-tight">KSCart</h2>
+        <h2 className="font-display text-lg font-semibold tracking-tight">Saved for later</h2>
       </div>
       <span className="text-[0.72rem] tabular-nums text-sand-600">{count} {count===1?'item':'items'} · {stores} {stores===1?'Store':'Stores'}</span>
     </div>
@@ -123,7 +123,7 @@ export function StoreCartCockpit({
       </div>
       <button type="button" disabled={busy} onClick={() => { void discuss(); }}
         className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest-800 px-4 text-[0.84rem] font-semibold text-white shadow-[0_2px_7px_rgba(22,54,41,0.11)] transition-all hover:bg-forest-900 active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-500 disabled:opacity-50">
-        {busy ? 'Preparing KS001…' : 'Discuss Cart with KS001'} <ArrowRight size={16}/>
+        {busy ? 'Preparing KS001…' : 'Discuss selections with KS001'} <ArrowRight size={16}/>
       </button>
       {error && <p role="alert" className="mt-2 text-xs text-ember-700">{error}</p>}
       <button type="button" onClick={onBrowse}
@@ -131,7 +131,7 @@ export function StoreCartCockpit({
         Continue shopping
       </button>
     </> : <div className="mt-4">
-      <p className="text-sm text-sand-600">Nothing in your cart yet.</p>
+      <p className="text-sm text-sand-600">Nothing saved for later yet.</p>
       <button type="button" onClick={onBrowse}
         className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-forest-800 px-4 text-sm font-semibold text-white transition-colors hover:bg-forest-900 focus-visible:outline-2 focus-visible:outline-forest-500">
         Browse Stores <ArrowRight size={16}/>

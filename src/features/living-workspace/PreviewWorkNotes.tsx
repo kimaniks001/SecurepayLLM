@@ -127,7 +127,7 @@ export function PreviewWorkComposer({notes,onAdd,onOpenTools,onSelectExample,exa
           onFocus={()=>setExpanded(true)} onBlur={()=>{if(!draft.trim())setExpanded(false);}}
           rows={expanded||draft.includes('\n')?2:1} maxLength={1200}
           onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();add();}}}
-          placeholder="What would you like to do?"
+          placeholder="Talk to KS001…"
           className="max-h-36 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-2 py-2.5 text-sm leading-6 text-forest-900 outline-none placeholder:text-sand-600"/>
         <button type="submit" aria-label="Add to preview" title="Add to preview" disabled={!draft.trim()}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-forest-800 text-white disabled:bg-[#a3b0a9]">
@@ -165,7 +165,7 @@ export function PreviewWorkBoard({notes,onUpdate,onRemove,onFocusComposer,onEdit
         </div>
       : currentStore?.kind==='cart'
         ? <div className="space-y-1">
-            <p className="text-[0.7rem] font-semibold uppercase tracking-wider text-sand-600">Cart discussion</p>
+            <p className="text-[0.7rem] font-semibold uppercase tracking-wider text-sand-600">Selection discussion</p>
             <p className="font-display text-lg font-semibold text-forest-900">{currentStore.itemCount} {currentStore.itemCount===1?'item':'items'} · {currentStore.storeCount} {currentStore.storeCount===1?'Store':'Stores'}</p>
           </div>
         : <p className="text-sm font-medium text-forest-900">Store choice ready to discuss</p>}
@@ -182,7 +182,7 @@ export function PreviewWorkBoard({notes,onUpdate,onRemove,onFocusComposer,onEdit
       <summary className="min-h-10 cursor-pointer text-xs font-medium text-forest-700">Manage Store requests</summary>
       <div className="mt-2 space-y-2">
         {notes.map(note=><div key={note.id} className="flex items-center justify-between gap-2 rounded-xl bg-cream-50 px-3 py-2">
-          <span className="min-w-0 truncate text-xs text-forest-900">{note.storeContext?.kind==='offer'?note.storeContext.title:note.storeContext?.kind==='cart'?'Cart discussion':'Store request'}</span>
+          <span className="min-w-0 truncate text-xs text-forest-900">{note.storeContext?.kind==='offer'?note.storeContext.title:note.storeContext?.kind==='cart'?'Selection discussion':'Store request'}</span>
           <button type="button" onClick={()=>onRemove(note.id)}
             aria-label={'Remove Store request '+note.id}
             className="inline-flex min-h-10 shrink-0 items-center gap-1 text-xs text-sand-700 hover:text-ember-700"><Trash2 size={14}/> Remove</button>

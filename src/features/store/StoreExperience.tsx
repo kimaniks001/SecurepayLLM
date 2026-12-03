@@ -140,20 +140,20 @@ function StoreWithinSession({ gateway, businessGateway, marketNetworkGateway, fu
     try{
       const next=collectOffer(selectionRef.current,offer,destination,false);
       selectionRef.current=next;setSelection(next);onSelectionChange?.(next);
-      setCollectionNotice('Added '+offer.title+' to '+(destination==='vision'?'Vision':'KS Cart')+'. Keep browsing.');
+      setCollectionNotice('Added '+offer.title+' to '+(destination==='vision'?'Vision':'Saved for later')+'. Keep browsing.');
     }catch(error){setCollectionNotice(error instanceof Error?error.message:'Could not add that offer.');}
   };
   const quickAsk=async(offer:import('../../types').StoreOffer)=>{
     if(collectionBusy)return;
     setCollectionBusy(true);setCollectionNotice('');
     try{
-      // Discussing a single offer is different from Add to KS Cart. The
+      // Discussing a single offer is independent of saving it for later. The
       // customer's selected quantities and other traders remain unchanged.
       const question=storeOfferAssistTurn(offer);
       if(onStageSelections)await onStageSelections(question,'agreement');
       else if(onAskKs001)onAskKs001(question);
       else throw new Error('Sign in to the full SecurePay KS001 workspace to continue. Your item remains selected.');
-      setCollectionNotice('Offer details prepared for KS001 review. Your Cart has not changed and nothing was sent.');
+      setCollectionNotice('Offer details prepared for KS001 review. Your saved selections are unchanged and nothing was sent.');
     }catch(error){setCollectionNotice(error instanceof Error?error.message:'Could not prepare KS001. Your selection is still here.');}
     finally{setCollectionBusy(false);}
   };
@@ -242,7 +242,7 @@ function StoreWithinSession({ gateway, businessGateway, marketNetworkGateway, fu
   }, []);
 
   // A compact left Store tool opens details in this SAME controller only when
-  // View Store / View Item is explicitly chosen. Cart remains parent-owned.
+  // View Store / View Item is explicitly chosen. The selection remains parent-owned.
   useEffect(()=>{
     if(!externalNavigation)return;
     if(externalNavigation.kind==='store'&&externalNavigation.storeKs)
@@ -253,7 +253,7 @@ function StoreWithinSession({ gateway, businessGateway, marketNetworkGateway, fu
       void controller.openOffer(externalNavigation.storeKs,externalNavigation.offerId);
     }else if(externalNavigation.kind==='marketplace')void controller.enter().then(()=>controller.backToHome());
     else if(externalNavigation.kind==='manage')void controller.enterManagement();
-    // Distinct requests can revisit the same Store without losing the global cart.
+    // Distinct requests can revisit the same Store without losing the existing selections.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[externalNavigation?.requestId]);
 
@@ -515,6 +515,7 @@ function StoreWithinSession({ gateway, businessGateway, marketNetworkGateway, fu
   if (state.view === 'home') {
     body = (
       <StoreHome
+        opensPreview
         embedded={embedded}
         shoppingWide={shoppingWide || !embedded}
         selection={selection}
@@ -736,7 +737,7 @@ function StoreWithinSession({ gateway, businessGateway, marketNetworkGateway, fu
   }
 
   // The same visible basket stays alongside merchant and offer pages.
-  // No separate shop cart is created when following links from one trader to another.
+  // No separate shop selection is created when following links from one trader to another.
   const inShoppingJourney=['profile','offer','toAgreement'].includes(state.view);
   const withSideCollection=inShoppingJourney && selection.length>0 && (shoppingWide || !embedded);
   const presentedBody=withSideCollection

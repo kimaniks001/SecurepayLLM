@@ -17,3 +17,5 @@ export const availabilityStateLabel: Record<AvailabilityState, string> = {
   FULLY_BOOKED: 'Fully booked',
   RESTING: 'Not currently taking work',
 };
+
+export const storeBrowsingNotice = 'Browsing or saving an offer does not create an order, Agreement or payment.';

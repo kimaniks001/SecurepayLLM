@@ -101,7 +101,12 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
   const [mode, setMode] = useState<Mode>(initialMode);
   const [signInOpen,setSignInOpen]=useState(()=>typeof window!=='undefined' && /^#\/?sign-(?:in|up)\/?$/.test(window.location.hash));
   const [identityIntent,setIdentityIntent]=useState<'signin'|'signup'>(()=>typeof window!=='undefined' && /^#\/?sign-up\/?$/.test(window.location.hash)?'signup':'signin');
-  const openIdentity=(intent:'signin'|'signup'='signin')=>{setIdentityIntent(intent);setSignInOpen(true);};
+  const identityTrigger = useRef<HTMLElement | null>(null);
+  const openIdentity = (intent:'signin' | 'signup' = 'signin', trigger?: HTMLElement) => {
+    identityTrigger.current = trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setIdentityIntent(intent);
+    setSignInOpen(true);
+  };
   // Pure client-side illustration, intentionally separate from the real SessionStore.
   // Retired mock sign-in is deliberately inaccessible in this production candidate.
   // The historical screenshot preview remains preserved at its original commit.
@@ -487,13 +492,13 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
     // Mode changes keep this preference in React state; leaving the app resets it.
   }
   useEffect(()=>{
-    if(!toolsOpen)return;
+    if(!toolsOpen || signInOpen)return;
     const onEscape=(event:KeyboardEvent)=>{
       if(event.key==='Escape'){event.preventDefault();closeTool();}
     };
     window.addEventListener('keydown',onEscape);
     return ()=>window.removeEventListener('keydown',onEscape);
-  },[toolsOpen,closeTool]);
+  },[toolsOpen,closeTool,signInOpen]);
   const returnToKs001=()=>{
     if(!mayLeaveDream())return false;
     // Only a signed-in, settled, server-owned conversation may be resumed.
@@ -783,9 +788,29 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
       closeTool();
       setScreen('chat');
     }catch(error){
-      setReturnError(error instanceof Error?error.message:'Could not prepare the cart in KS001.');
+      setReturnError(error instanceof Error?error.message:'Could not prepare your selections in KS001.');
     }
   };
+
+  const shellRef = useRef<HTMLElement>(null);
+  const fitWorkEntry = mode==='work' && screen==='chat' && !storeOpen && !openedAgreementId &&
+    !createdAgreementId && !showDraftReview && (uiOnlyPreview || liveWork);
+
+  useEffect(() => {
+    const shell = shellRef.current;
+    const viewport = window.visualViewport;
+    if (!fitWorkEntry || !shell || !viewport) return;
+    const resize = () => {
+      if (viewport.scale === 1) shell.style.setProperty('--workspace-visual-height', viewport.height + 'px');
+      else shell.style.removeProperty('--workspace-visual-height');
+    };
+    resize();
+    viewport.addEventListener('resize', resize);
+    return () => {
+      viewport.removeEventListener('resize', resize);
+      shell.style.removeProperty('--workspace-visual-height');
+    };
+  }, [fitWorkEntry]);
 
   const closeIdentity=()=>{
     setSignInOpen(false);
@@ -793,7 +818,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
     if(typeof window!=='undefined' && /^#\/?sign-(?:in|up)\/?$/.test(window.location.hash))
       window.location.hash='#/preview/living-workspace/work';
   };
-  return <main className="sp-type-signature sp-brand-shell min-h-screen bg-gradient-to-br from-[#fbfaf5] via-[#f7f7f1] to-[#eef2eb] text-forest-800" data-sp-area={mode} data-typography-study="Afacad-Flux-and-Bricolage" data-workspace-frozen-layout>
+  return <main ref={shellRef} data-workspace-fit-entry={fitWorkEntry || undefined} className="sp-type-signature sp-brand-shell min-h-screen bg-gradient-to-br from-[#fbfaf5] via-[#f7f7f1] to-[#eef2eb] text-forest-800" data-sp-area={mode} data-typography-study="Afacad-Flux-and-Bricolage" data-workspace-frozen-layout>
     <header className="sp-brand-header border-b border-cream-200/80 bg-white/95 px-4 py-3 sm:px-7">
       <div className="mx-auto flex max-w-[1550px] flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3"><img src={securepayWordmark} alt="SecurePay" className="h-9 w-auto max-w-[164px] object-contain" /><p className="text-xs text-sand-600">KS001 · Your space to make progress</p></div>
@@ -803,9 +828,9 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
         </nav>
         <div className="flex flex-wrap items-center gap-2">
           {!signedIn
-            ? <><button type="button" onClick={()=>openIdentity('signin')}
+            ? <><button type="button" onClick={event=>openIdentity('signin', event.currentTarget)}
                 className="min-h-11 rounded-xl border border-forest-200 bg-white px-4 text-sm font-medium text-forest-800 hover:bg-cream-50">Sign in</button>
-              <button type="button" onClick={()=>openIdentity('signup')} data-gate-d-get-ks-number
+              <button type="button" onClick={event=>openIdentity('signup', event.currentTarget)} data-gate-d-get-ks-number
                 className="min-h-11 rounded-xl bg-forest-800 px-4 text-sm font-semibold text-white">Get KS Number</button></>
             : signedIn ? <span className="rounded-full bg-[#eaf2e9] px-3 py-2 text-xs font-medium text-forest-800">Your SecurePay workspace</span> : null}
           {mode==='work' && signedIn && gateway && workspaceGateways &&
@@ -1158,7 +1183,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
           <InlineCommunityHub gateways={workspaceGateways} session={session}
             previewOnly={!signedIn}
             onPlanWithKs001={continueCircleToWork}
-            onSignIn={()=>setSignInOpen(true)}
+            onSignIn={()=>openIdentity()}
             onOpenFull={()=>{window.location.hash='#/community';}}
             onOpenCircle={circleId=>{
               storeCircleEntry(circleId);
@@ -1311,7 +1336,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
           onSignIn={()=>openIdentity('signin')}/>)}
         {mode==='community' && <CommunityCheckPanel
           gateways={workspaceGateways} session={session} signedIn={signedIn}
-          previewOnly={!signedIn} onSignIn={()=>setSignInOpen(true)}
+          previewOnly={!signedIn} onSignIn={()=>openIdentity()}
           onOpenCommunity={()=>{window.location.hash='#/community';}}
           onOpenCommunityPost={objectId=>{
             storeCommunityObjectEntry(objectId);
@@ -1326,7 +1351,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
         {mode==='work' && showAgreementHub && signedIn && workspaceGateways && <section data-store-canonical-agreements className="space-y-2">
           <button type="button" className="min-h-11 rounded-lg border border-cream-200 px-3 text-xs" onClick={()=>setShowAgreementHub(false)}>Back to SecurePay Check</button>
           <WorkspaceContinuityPanel area="work" gateways={workspaceGateways} showEstablishedAgreements={true}
-            session={session} onSignIn={()=>setSignInOpen(true)} onResume={continueSavedConversation}/>
+            session={session} onSignIn={()=>openIdentity()} onResume={continueSavedConversation}/>
         </section>}
         {mode==='work' && showSavedWork && !showAgreementHub && signedIn && workspaceGateways &&
           <div className="mt-3" data-day4-saved-work-list><WorkspaceContinuityPanel area="work"
@@ -1344,7 +1369,7 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
         </TrueNorthVisionSummary>}
         {signedIn && workspaceGateways && mode!=='work' && mode!=='community' && mode!=='vision'
           ? <WorkspaceContinuityPanel area={mode as WorkspaceArea} gateways={workspaceGateways}
-              session={session} onSignIn={()=>setSignInOpen(true)} onResume={continueSavedConversation}
+              session={session} onSignIn={()=>openIdentity()} onResume={continueSavedConversation}
               onEditDream={id=>{setEditingDreamId(id);setScreen('chat');}} onOpenCircleBoard={setWorkingCircleId}/>
           : mode==='work' && uiOnlyPreview && !shoppingContext ? <PreviewWorkBoard notes={activePreviewNotes} exampleId={phase2ExampleId} onFocusComposer={focusPreviewComposer}
               onEditStorePlan={()=>openTool('Stores')}
@@ -1392,9 +1417,9 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
           : null}
         {mode==='work' && signedIn && !showSavedWork && !showAgreementHub && !liveConversationId && <div className="mt-4">
           <WorkspaceContinuityPanel area="work" gateways={workspaceGateways} showEstablishedAgreements={false}
-            session={session} onSignIn={()=>setSignInOpen(true)} onResume={continueSavedConversation}/>
+            session={session} onSignIn={()=>openIdentity()} onResume={continueSavedConversation}/>
         </div>}
-        {!signedIn && mode!=='work' && mode!=='vision' && workspaceGateways && <button type="button" onClick={()=>setSignInOpen(true)}
+        {!signedIn && mode!=='work' && mode!=='vision' && workspaceGateways && <button type="button" onClick={event=>openIdentity('signin', event.currentTarget)}
           className="mt-5 min-h-11 rounded-lg text-left text-xs font-medium text-forest-800 underline underline-offset-4">
           Sign in to see your saved {mode==='circle'?'Circles':'community activity'}
         </button>}
@@ -1411,18 +1436,10 @@ export function Phase1LivingWorkspacePreview({ gateway, workspaceGateways, store
       onPreviewSaved={(vision,offer)=>setPreviewVisionSources(current=>[
         ...current,{vision,offerId:offer.id,title:offer.title,storeName:offer.storeName}
       ])}/>}
-    {signInOpen && !workspaceGateways && <div role="dialog" aria-modal="true"
-      aria-label="SecurePay identity unavailable" data-gate-d-identity-not-connected
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-forest-950/50 p-3">
-      <section className="w-full max-w-md space-y-3 rounded-2xl border border-cream-200 bg-white p-5 shadow-2xl">
-        <h2 className="font-display text-2xl text-forest-900">Identity is not connected in this preview</h2>
-        <p className="text-sm leading-6 text-sand-700">The approved Workspace can be explored without creating a KS Number. Sign-in and verification require an authorised SecurePay staging connection. Nothing has been registered or sent.</p>
-        <button type="button" onClick={closeIdentity} className="min-h-11 rounded-xl bg-forest-800 px-4 text-sm font-semibold text-white">Back to my work</button>
-      </section>
-    </div>}
-    {signInOpen && workspaceGateways && <WorkspaceIdentityOverlay
+    {signInOpen && <WorkspaceIdentityOverlay
       key={identityIntent} initialStage={identityIntent}
-      auth={workspaceGateways.auth} session={session} identityStagingReady={identityStagingReady}
+      auth={workspaceGateways?.auth} session={session} identityStagingReady={identityStagingReady}
+      returnFocusTo={identityTrigger.current}
       onDone={closeIdentity}
       onChooseVision={()=>chooseMode('vision')}
       onJoin={()=>{window.location.hash='#/join';}}

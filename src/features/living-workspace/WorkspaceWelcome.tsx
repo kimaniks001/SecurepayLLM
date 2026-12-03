@@ -35,7 +35,7 @@ export function WorkspaceWelcome({area,onExample}:{
   const purpose=area==='work'?null:workspacePurpose(area);
   const content=purpose??workWords;
   return <section aria-label={area+' welcome'} data-workspace-welcome={area} className="mx-auto w-full max-w-2xl px-1 py-5 sm:py-10">
-    <div aria-hidden="true" className="mb-7 flex items-center gap-3 text-forest-600">
+    <div aria-hidden="true" data-workspace-welcome-decoration className="mb-7 flex items-center gap-3 text-forest-600">
       <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-forest-200 bg-[#eef4e9] shadow-sm"><Sparkles size={23}/></div>
       <span className="h-px w-16 bg-forest-200"/><span className="h-2.5 w-2.5 rounded-full bg-[#a3c0ab]"/>
     </div>

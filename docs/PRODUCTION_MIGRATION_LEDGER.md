@@ -2040,3 +2040,16 @@ Same-origin static font faces ship with their SIL Open Font License notices. Whe
 REAL_API_WIRED: Canonical Store discovery displays only the existing gateway's public results. The compact browser no longer treats a signed-out or disconnected state as permission to use sample inventory. Exact seller and offer responses must match the requested records before an explicit local Use this review. KS001 checks the exact canonical source receipt before adopting any proposal. Store viewing and selections do not accept terms, reserve funds or authorise payment.
 
 DEMO_ONLY_REMOVE_BEFORE_PRODUCTION: An explicit review build can load the original review catalogues only on the existing narrow review routes. The ordinary production build excludes them. Rehearsal entries live in the mounted review and are discarded when leaving, reloading, signing out, replacing the account or restoring the cached page. An exact legacy storage key is deleted without reading its contents. Existing Digital Shop management and controlled service integrations retain their own canonical scope. Founder wording, connected review, consent and certification holds remain.
+
+### BR3 L1 visual preservation
+
+The original visual reference is `ea20d359ef423effc55eff76d0079abcd1b82cb2`. The L1 review stacks directly on C3.2 `878a22cebe19575c97b8832e1fe71cba48d0a16a`. The two histories remain distinct.
+
+| Surface | L1 scope | Authority |
+| --- | --- | --- |
+| My Work arrival | Keep free typing visible on the first phone screen and let optional introductions scroll within the conversation. | The existing Work composer and controller retain their draft and source handling. Local rehearsal still produces only preview notes. |
+| Workspace identity | One modal with keyboard containment, stage focus and return to the initiating control. | Existing auth, OTP, signup eligibility and session gates own authentication. The issued-number step remains deliberately non-dismissible. |
+| Store discovery | Put search and the disclosure before Store choices and use review wording for preview, Store and shortlist actions. | The existing Store gateway still owns search and exact offer reads. An in-session selection does not place an order, form an Agreement or move money. |
+| Certification | Offline browser, accessibility and regression evidence only. | Private contextual return, protected identity and other connected ceremonies remain on the W33/W43 holds. |
+
+See [the L1 review register](BR3_L1_VISUAL_PRESERVATION.md) for inherited Store cases, review copy and verification instructions.

@@ -1,3 +1,4 @@
+import { storeBrowsingNotice } from '../../storeLabels';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ArrowLeft, Camera, ChevronRight, MapPin, Search, ShoppingCart, Store, BookmarkPlus, MessageCircle, Maximize2, Package } from 'lucide-react';
 import type { StoreOffer } from '../../types';
@@ -223,16 +224,16 @@ export function CompactStoreBrowser({
           </div>
           <div data-compact-store-actions className="mt-3 grid grid-cols-2 gap-2">
             {offer.lifecycle==='published' && !offer.isExternalReference && <button type="button"
-              onClick={()=>action(()=>onAddCart(offer),'Added to KSCart')}
+              onClick={()=>action(()=>onAddCart(offer),'Saved for later')}
               className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl bg-forest-800 px-2 text-[0.76rem] font-semibold tracking-tight text-white shadow-[0_2px_7px_rgba(21,58,40,0.12)] transition-colors hover:bg-forest-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-500">
-              <ShoppingCart size={14}/>{inCart?'Add another':'Add to Cart'}
+              <ShoppingCart size={14}/>{inCart?'Add another':'Save for later'}
             </button>}
             <button type="button" onClick={()=>onDiscuss(offer)}
               className="inline-flex min-h-11 items-center justify-center gap-1 rounded-xl border border-forest-200 bg-white px-2 text-[0.76rem] font-semibold tracking-tight text-forest-800 transition-colors hover:bg-forest-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest-500">
               <MessageCircle size={14}/> Ask KS001
             </button>
           </div>
-          {inCart&&<p role="status" className="mt-1 text-[0.69rem] font-medium text-forest-700">In Cart · {inCart.quantity}</p>}
+          {inCart&&<p role="status" className="mt-1 text-[0.69rem] font-medium text-forest-700">Saved · {inCart.quantity}</p>}
           <div className="mt-1.5 flex items-center gap-2">
             <button type="button" onClick={()=>view('item',offer)}
               className="inline-flex min-h-10 flex-1 items-center justify-center rounded-xl px-2 text-xs font-medium text-forest-700 hover:bg-cream-50">Details</button>
@@ -246,16 +247,13 @@ export function CompactStoreBrowser({
     </div>}
     <div className="sticky bottom-0 z-10 rounded-xl border border-forest-200 bg-white p-2 shadow-sm" data-compact-store-cart>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold"><ShoppingCart size={15} className="mr-1 inline"/> KS Cart · {cartQuantity}</span>
+        <span className="text-xs font-semibold"><ShoppingCart size={15} className="mr-1 inline"/> Saved for later · {cartQuantity}</span>
         <span className="text-[0.68rem] text-sand-600">{new Set(cart.map(x=>x.sellerKsNumber)).size} Stores</span>
       </div>
       {cartQuantity>0&&<button type="button" disabled={working} onClick={async()=>{
-        setWorking(true);try{await onDiscussCart();}catch(e){setNotice(e instanceof Error?e.message:'Could not prepare this cart.');}finally{setWorking(false);}
-      }} className="mt-2 min-h-11 w-full rounded-xl bg-forest-800 px-3 text-xs font-semibold text-white transition-colors hover:bg-forest-900 disabled:opacity-40">Discuss Cart with KS001</button>}
-      <details className="mt-1.5 text-[0.69rem] text-sand-600">
-        <summary className="min-h-8 cursor-pointer py-1">About KSCart</summary>
-        <p>Shopping is not a purchase or Agreement. Your KS001 conversation stays independent until you choose to discuss the cart.</p>
-      </details>
+        setWorking(true);try{await onDiscussCart();}catch(e){setNotice(e instanceof Error?e.message:'Could not prepare these selections.');}finally{setWorking(false);}
+      }} className="mt-2 min-h-11 w-full rounded-xl bg-forest-800 px-3 text-xs font-semibold text-white transition-colors hover:bg-forest-900 disabled:opacity-40">Discuss selections with KS001</button>}
+      <p className="mt-2 text-[0.69rem] text-sand-600">{storeBrowsingNotice}</p>
       <button type="button" onClick={onManage} className="mt-1 min-h-10 text-xs text-sand-600 underline">Manage my Digital Store</button>
     </div>
   </section>;
