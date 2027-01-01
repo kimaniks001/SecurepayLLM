@@ -1,6 +1,6 @@
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import type { AgreementFormation, FormationOpenPoint, FormationTerm } from './view';
-import { NextQuestion } from './NextQuestion';
+import { NextQuestion, QuestionWhy } from './NextQuestion';
 import { nextStep } from './nextStep';
 
 function firstSettled(terms: FormationTerm[]): FormationTerm | null {
@@ -117,6 +117,7 @@ export function AgreementShaping({ formation, changes = [], onReview, onAnswer, 
                 className="mt-3 inline-flex min-h-11 items-center rounded-full border border-forest-300 bg-white px-4 text-[0.85rem] font-medium text-forest-800 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest-300">
                 Choose what is right
               </button>
+              <QuestionWhy question={formation.question!} />
             </div>
           ) : onAnswer && formation.question ? (
             <div>

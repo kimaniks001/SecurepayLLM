@@ -37,7 +37,7 @@ const dto = (over = {}) => ({
 test('the adapter keeps only a real, planned question -- ask=false (the common case) is no question at all', () => {
   const f = api.agreementFormationView(dto());
   assert.deepEqual(f.question, { id: 'q:abc', text: 'minutes.pdf says KES 180,000 and quotation.pdf says KES 175,000. Which total should we use?',
-    choices: ['KES 180,000', 'KES 175,000'], blocksSetUp: true, alreadyAsked: false, openPointIds: ['conflict:1'] });
+    choices: ['KES 180,000', 'KES 175,000'], blocksSetUp: true, alreadyAsked: false, openPointIds: ['conflict:1'], why: 'Let’s make clear what the money is for and what amount is being agreed. We need to settle this before setting up the Agreement.' });
   assert.equal(api.agreementFormationView(dto({ question: { ask: false, reason: 'REVIEW_READY' } })).question, null);
   assert.equal(api.agreementFormationView(dto({ question: { ask: true, id: 'q:x', text: '  ' } })).question, null);
   assert.equal(api.agreementFormationView(dto({ question: undefined })).question, null);
@@ -84,4 +84,20 @@ test('the agent screen answers through the ordinary conversation and re-reads th
   const agent = await readFile('src/features/agent/AgentExperience.tsx', 'utf8');
   assert.match(agent, /onAnswer=\{text => void controller\.send\(text\)\} answering=\{state\.busy \|\| !!state\.pending\}/);
   assert.match(agent, /if \(state\.conversationId && lastTurnId && !state\.busy && !state\.pending\) void formationController\.load\(state\.conversationId\);/);
+});
+
+test('pending question survives resume and shows human reason in both normal and direct conflict paths', () => {
+  const pending = api.agreementFormationView(dto({ question: { ...dto().question, alreadyAsked: true } }));
+  assert.equal(pending.question.id, dto().question.id);
+  assert.equal(pending.question.alreadyAsked, true);
+  const markup = html(api.NextQuestion, { question: pending.question, disabled: false, onAnswer() {} });
+  assert.match(text(markup), /Why am I asking/);
+  assert.match(text(markup), /We need to settle this before setting up the Agreement/);
+  assert.doesNotMatch(markup, /CONFIRMATION_BLOCKER/);
+  assert.match(text(markup), /Which total should we use/);
+  const conflict = { ...pending, openPoints: pending.openPoints.map(point => ({...point,sides:[{value:'KES 175,000',from:'quotation.pdf',factId:'synthetic-fact',choosable:true}]})) };
+  const direct = html(api.AgreementShaping, { formation: conflict, onReview() {}, onAnswer() {}, onResolvePoint() {} });
+  assert.match(text(direct), /Choose what is right/);
+  assert.match(text(direct), /Why am I asking/);
+  assert.equal(api.agreementFormationView(dto({ question: { ask:false, reason:'REVIEW_READY' }})).question, null);
 });
