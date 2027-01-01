@@ -1,5 +1,14 @@
 import type { FormationQuestion } from './view';
 
+/** Explanation-only disclosure; no effect on question choice or authority. */
+export function QuestionWhy({ question }: { question: FormationQuestion }) {
+  if (!question.why) return null;
+  return <details key={question.id} className="mt-2 text-[0.8rem] text-sand-700">
+    <summary className="cursor-pointer py-2 text-forest-700">Why am I asking?</summary>
+    <p className="leading-5">{question.why}</p>
+  </details>;
+}
+
 /**
  * Phase 3 Human Experience — the server still owns the one material next question.
  * The UI does not add another workflow label around it; it simply asks the human.
@@ -19,5 +28,6 @@ export function NextQuestion({ question, disabled, onAnswer }: {
       <button type="button" disabled={disabled} onClick={() => onAnswer("I don't know yet")} className={`${chip} border-cream-300 bg-transparent text-sand-700`}>I don’t know yet</button>
       <button type="button" disabled={disabled} onClick={() => onAnswer('Let’s decide that later')} className={`${chip} border-cream-300 bg-transparent text-sand-700`}>Decide later</button>
     </div>}
+    <QuestionWhy question={question} />
   </div>;
 }
