@@ -1,4 +1,5 @@
 import type { AgreementFormationDto, FormationEvidenceDto, FormationTermDto } from '../../api/securepay/agent/dto';
+import { formationQuestionExplanation } from './formationQuestionExplanation.mjs';
 
 /**
  * Entry Perfection Phase 6 -- the emerging agreement, validated. The server owns every word of it (terms, open points,
@@ -16,7 +17,7 @@ export interface FormationOpenPoint { id: string; kind: string; blocksConfirmati
  */
 export interface FormationQuestion { id: string; text: string; choices: string[]; blocksSetUp: boolean; alreadyAsked: boolean;
   /** User-Ready Beta Gate 1 -- the open point(s) this question is about, so a settleable conflict can be answered directly. */
-  openPointIds: string[] }
+  openPointIds: string[]; why?: string | null }
 export interface AgreementFormation {
   conversationId: string; version: number; digest: string;
   stage: 'NOTHING_YET' | 'BUILD' | 'UNDERSTOOD'; reviewable: boolean; confirmable: boolean;
@@ -70,17 +71,18 @@ export function agreementFormationView(dto: AgreementFormationDto): AgreementFor
       checkable: p.checkable === true && p.effect !== 'BLOCKS_CONFIRMATION',
       checked: p.checked === true, sourceName: str(p.sourceName), topic: str(p.topic) ?? 'OTHER',
     })) : [],
-    question: question(dto.question),
+    question: question(dto.question, dto.openPoints),
     readingSources: Array.isArray(dto.readingSources) ? dto.readingSources.filter((n): n is string => typeof n === 'string' && n.length > 0).slice(0, 5) : [],
   };
 }
 
 const MAX_CHOICES = 3;
-function question(q: AgreementFormationDto['question']): FormationQuestion | null {
+function question(q: AgreementFormationDto['question'], openPoints: AgreementFormationDto['openPoints']): FormationQuestion | null {
+  // ask=true means the server still needs this answer, even if alreadyAsked is true (pending).
   if (!q || q.ask !== true || typeof q.id !== 'string' || !str(q.text)) return null;
   const choices = Array.isArray(q.choices) ? q.choices.filter((c): c is string => typeof c === 'string' && c.trim().length > 0 && c.length <= 60) : [];
   const openPointIds = Array.isArray(q.openPointIds) ? q.openPointIds.filter((id): id is string => typeof id === 'string') : [];
-  return { id: q.id, text: String(q.text), choices: choices.slice(0, MAX_CHOICES), blocksSetUp: q.blocksSetUp === true, alreadyAsked: q.alreadyAsked === true, openPointIds };
+  return { id: q.id, text: String(q.text), choices: choices.slice(0, MAX_CHOICES), blocksSetUp: q.blocksSetUp === true, alreadyAsked: q.alreadyAsked === true, openPointIds, why: formationQuestionExplanation(q, openPoints) };
 }
 
 /** Every term, flattened, for comparing two versions of the agreement. */
